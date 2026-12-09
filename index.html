@@ -8188,7 +8188,18 @@ document.addEventListener('input',function(e){
 
 function boot(){
   G=loadGame();
-  if(!G){ newGame(); }
+  if(!G){
+    var hasRaw=false;
+    try{ hasRaw=!!(localStorage.getItem(SAVE_KEY)||localStorage.getItem(BACKUP_KEY)); }catch(e){}
+    if(hasRaw){
+      try{
+        var rawKeep=localStorage.getItem(SAVE_KEY)||localStorage.getItem(BACKUP_KEY);
+        if(rawKeep) localStorage.setItem('pitch_agent_rescue_v1',rawKeep);
+      }catch(e){}
+    }
+    newGame(undefined,undefined,undefined,undefined,true);
+    if(hasRaw) toast('세이브 로딩 중 오류가 발생해 원본을 보존했습니다. 새로고침해 주세요','err');
+  }
   else {
     /* 기존 세이브 호환: 새 대륙 대항전·스카우트 명단 보충 */
     var migrated=false;

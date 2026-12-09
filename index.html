@@ -5,6 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
 <meta name="color-scheme" content="light" />
 <meta name="description" content="풋볼 에이전트 데스크 — 선수와 구단 사이에서 계약을 만드는 축구 에이전트 육성 시뮬레이션" />
+<link rel="icon" type="image/png" href="icon.png" />
+<link rel="apple-touch-icon" href="icon.png" />
 <title>풋볼 에이전트 데스크</title>
 <style>
 :root{
@@ -380,8 +382,9 @@ body{background:
 @media (min-width:1000px){ .hd{border-radius:0 0 18px 18px;margin:0 8px} }
 .hd-top{gap:12px}
 .brand{gap:11px}
-.crest{width:38px;height:38px;border:0;border-radius:12px;background:linear-gradient(140deg,#19c08a,#0b7d59);
-  color:#fff;font-size:19px;box-shadow:inset 0 -2px 6px rgba(0,0,0,.16);letter-spacing:0}
+.crest{width:40px;height:40px;border:1.5px solid rgba(255,255,255,.32);border-radius:12px;background:#0d4934;
+  color:#fff;font-size:19px;box-shadow:0 2px 8px rgba(0,0,0,.22);letter-spacing:0;overflow:hidden;padding:0}
+.crest img{width:100%;height:100%;object-fit:cover;object-position:50% 18%;display:block;transform:scale(1.15)}
 .hd-name{font-size:17px;font-weight:800;letter-spacing:-.2px}
 .hd-kicker{font-size:9.5px;letter-spacing:.22em;color:rgba(255,255,255,.62);font-weight:700;margin-top:2px}
 .hd-btns{display:flex;align-items:center;gap:6px;flex:0 0 auto}
@@ -489,7 +492,7 @@ input[type=text]:focus,select:focus,textarea:focus{outline:none;border-color:#9f
   <header class="hd">
     <div class="hd-top">
       <div class="brand">
-        <div class="crest">⚽</div>
+        <div class="crest"><img src="icon.png" alt="에이전트" /></div>
         <div style="min-width:0">
           <div class="hd-name" id="hdName">스타 에이전시</div>
           <div class="hd-kicker">풋볼 에이전트 데스크</div>
@@ -1419,6 +1422,33 @@ function manualSave(){
     localStorage.setItem(BACKUP_KEY,s);
     toast('💾 저장 완료 ('+dDot(G.date)+')');
   }catch(e){ toast('저장에 실패했습니다','err'); }
+}
+function exportSave(){
+  try{
+    if(!G) return;
+    var s=JSON.stringify(G);
+    var blob=new Blob([s],{type:'application/json;charset=utf-8'});
+    var a=document.createElement('a');
+    a.href=URL.createObjectURL(blob);
+    a.download='football-agent-save-'+(G.date||'save')+'.json';
+    document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    setTimeout(function(){ URL.revokeObjectURL(a.href); },1000);
+    toast('💾 세이브 파일을 내보냈습니다');
+  }catch(e){ toast('세이브 내보내기에 실패했습니다','err'); }
+}
+function importSaveText(raw){
+  try{
+    var d=JSON.parse(raw);
+    if(!d||typeof d!=='object'||!d.agency||!d.date||!dataOk(d)){
+      toast('올바른 세이브 파일이 아닙니다','err'); return false;
+    }
+    var s=JSON.stringify(d);
+    localStorage.setItem(SAVE_KEY,s);
+    localStorage.setItem(BACKUP_KEY,s);
+    toast('📂 세이브를 불러왔습니다! 새로고침합니다');
+    setTimeout(function(){ location.reload(); },350);
+    return true;
+  }catch(e){ toast('세이브 파일 읽기에 실패했습니다','err'); return false; }
 }
 function dataOk(d){
   var i,ids;
@@ -6508,6 +6538,10 @@ function viewRoster(){
     html+='</div></section>';
   }
   html+='<section class="sec"><div class="card"><div class="hint">선수를 누르면 시즌 활약·계약 정보·건의/이적/재계약/해지 업무를 볼 수 있습니다. 진행 버튼을 누르기 전에는 시간이 멈춰 있으니 업무는 횟수 제한 없이 처리하세요.</div></div></section>';
+  html+='<div style="display:flex;justify-content:center;gap:10px;flex-wrap:wrap;padding:6px 0 4px">'+
+    '<button class="btn btn-o btn-s" data-act="exportSave">💾 세이브 내보내기</button>'+
+    '<label class="btn btn-o btn-s" style="cursor:pointer">📂 세이브 불러오기<input type="file" id="saveFileInp" accept=".json,application/json" style="display:none" /></label>'+
+  '</div>';
   html+='<div style="text-align:center;padding:6px 0 10px"><button class="hint" data-act="resetConfirm" style="text-decoration:underline">게임 초기화</button></div>';
   return html;
 }
@@ -7976,6 +8010,7 @@ function handleAct(act,id){
   if(act==='close'||act==='scrim'){ closeSheet(); return; }
   if(act==='confirmYes'){ confirmYes(); return; }
   if(act==='manualSave'){ manualSave(); return; }
+  if(act==='exportSave'){ exportSave(); return; }
   if(act==='agencyStart'){
     var ni=$('setupAgName'), yi=$('setupStartYear');
     var nm=(ni&&ni.value&&ni.value.trim())?ni.value.trim():'스타 에이전시';
@@ -8111,6 +8146,14 @@ document.addEventListener('change',function(e){
   var t=e.target;
   if(t&&t.closest&&t.closest('#cfMultiList')){ if(typeof refreshComposeLock==='function') refreshComposeLock(); return; }
   var id=t&&t.id;
+  if(id==='saveFileInp'){
+    var f=t.files&&t.files[0]; if(!f) return;
+    var rd=new FileReader();
+    rd.onload=function(){ importSaveText(String(rd.result||'')); };
+    rd.readAsText(f);
+    t.value='';
+    return;
+  }
   if(id==='cfLeague'){ refreshClubSelect(); refreshDraft(); return; }
   if(id==='cfPlayer'){
     var p=findPlayer($('cfPlayer').value);

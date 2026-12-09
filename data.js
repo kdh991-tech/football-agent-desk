@@ -704,7 +704,7 @@ var LEAGUE_DEF=[
 /* 대륙 대항전
    · lp: 리그 페이즈 라운드 수 (있으면 리그 페이즈 → 녹아웃, 없으면 16팀 토너먼트)
    · ko: 리그 페이즈 뒤 녹아웃 단계 이름 (PO = 9~24위 플레이오프)
-   · every: N년마다 열리는 대회 (N%4===1인 해의 6~7월) — FIFA 클럽 월드컵
+   · every: N년마다 열리는 대회 (N%4===1인 해의 6~7월) — 세계 클럽 컵
    · champs: 전년도 대륙 대항전 우승 구단 우선 선발
    · dates: 리그 페이즈 → PO → 16강 → 8강 → 준결승 → 결승 순서의 MM-DD (연도는 엔진이 계산) */
 var CONTINENTALS=[
@@ -735,7 +735,7 @@ var CONTINENTALS=[
  {id:'lib',name:'남미 챔피언스 컵',short:'남챔컵',conf:'SAM',size:24,lp:6,ko:['R16','QF','SF','F'],
   dates:['03-16','04-13','05-04','06-08','07-20','08-17','09-14','10-05','10-26','11-23'],
   slots:[['bra1',9],['arg1',8],['uru1',4],['chi1',3]]},
- {id:'cwc',name:'FIFA 클럽 월드컵',short:'클럽월드컵',conf:'WORLD',size:32,lp:3,ko:['R16','QF','SF','F'],every:4,champs:true,
+ {id:'cwc',name:'세계 클럽 컵',short:'클럽컵',conf:'WORLD',size:32,lp:3,ko:['R16','QF','SF','F'],every:4,champs:true,
   dates:['06-15','06-18','06-21','06-26','06-29','07-03','07-13'],
   slots:[['eng1',2],['esp1',2],['ita1',2],['ger1',2],['fra1',1],['por1',1],['ned1',1],['aut1',1],
     ['bra1',3],['arg1',2],['uru1',1],['kr1',1],['jp1',1],['ksa1',1],['uae1',1],

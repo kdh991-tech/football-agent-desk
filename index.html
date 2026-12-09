@@ -555,7 +555,7 @@ function isContinentalComp(n){
   for(i=0;i<CONTINENTALS.length;i++){ if(s.indexOf(CONTINENTALS[i].name)>=0) return true; }
   return false;
 }
-function isTopContinental(n){ return /챔피언스 컵|챔피언스컵|엘리트 컵|엘리트컵|클럽 월드컵|클럽월드컵/.test(String(n||'')); }
+function isTopContinental(n){ return /챔피언스|엘리트|클럽 ?컵|월드컵/.test(String(n||'')); }
 
 function won(n){
   n=Math.round(n||0);

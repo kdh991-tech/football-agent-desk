@@ -4877,6 +4877,7 @@ function breakAgencyContract(pid){
   }
   G.agency.cash-=info.penalty;
   addRep(-info.repLoss);
+  publish('agency_break',{playerName:p.name,clubId:p.clubId,penalty:info.penalty,agName:G.agency.name});
   G.players.splice(idx,1);
   if(G.mails) for(i=0;i<G.mails.length;i++){
     if(G.mails[i].deal&&G.mails[i].deal.playerId===pid&&!G.mails[i].deal.done) G.mails[i].deal.done=true;
@@ -5894,6 +5895,7 @@ function houseFor(type,o){
   if(type==='transfer'||type==='debut'||type==='loan') return r<0.28?'official':(r<0.62?'tab':(r<0.86?'straight':'wire'));
   if(type==='renew') return r<0.4?'official':(r<0.75?'straight':'tab');
   if(type==='release') return r<0.5?'official':'straight';
+  if(type==='agency_break') return r<0.5?'wire':'gossip';
   if(type==='performance'||type==='hattrick') return r<0.45?'mag':(r<0.8?'tab':'straight');
   if(type==='roundup'||type==='award') return r<0.7?'mag':(r<0.9?'straight':'tab');
   if(type==='sign') return r<0.4?'qa':(r<0.72?'column':'straight');
@@ -6164,6 +6166,18 @@ function buildArticle(type,o){
         '구단은 "선수단 운영은 감독 권한"이라며 선을 그었다.',
         '이적시장이 열리면 상황이 달라질 수 있다는 관측이 나온다.'],
       playerId:p.id,clubId:p.clubId});
+  }
+  if(type==='agency_break'){
+    var pnm=o.playerName||'해당 선수', agn=o.agName||(G&&G.agency&&G.agency.name)||'에이전시';
+    var clubNm=(o.clubId&&CLUBS[o.clubId])?CLUBS[o.clubId].name:'FA 신분';
+    by=mediaForClub(o.clubId);
+    return mkArt({type:'agency_break',cls:'wire',media:MEDIA[by.media].name,mast:MEDIA[by.media].tag,reporter:by.name,
+      kicker:'전속 해지',
+      title:pnm+', '+agn+'와 전속 계약 중도 파기… 에이전트 시장 파장',
+      lead:(o.clubId?clubNm+' 소속 ':'FA 신분 ')+pnm+'가 '+agn+'와의 매니지먼트 계약을 전격 해지했다.',
+      body:[agn+' 측은 잔여 계약 기간에 따른 해지 절차를 마쳤으며'+(o.penalty?' 위약금 '+won(o.penalty)+' 정산과 함께':'')+' 공식 결별을 선언했다.',
+        '업계 관계자는 "중도 계약 파기는 양측 모두에게 부담이 남는 결정인 만큼, 향후 다른 에이전시의 영입 경쟁이 치열해질 것"이라고 전했다.'],
+      clubId:o.clubId||null});
   }
   if(type==='release'){
     p=findPlayer(o.playerId); if(!p) return null;

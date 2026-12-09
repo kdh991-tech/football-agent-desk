@@ -1446,7 +1446,7 @@ function newGame(startYear,agName,setupDone,ownerArg,skipSave){
     agency:{name:nm,owner:(ownerArg||''),rep:1,pts:0,cash:20000000,branches:{},trips:{}},
     trust:{clubs:{}},cal:{played:0},members:{},leagues:{},cup:{},cont:{},winter:null,
     players:[],scouts:[],mails:[],news:[],feed:[],tests:[],pending:[],trophies:[],finalTables:{},
-    cid:1,mid:1,nid:1,lastScout:sy+'-01-01',tick:{matches:[],mails:[],news:[],events:[]},flags:{setupPending:!setupDone}};
+    cid:1,mid:1,nid:1,lastScout:sy+'-01-01',tick:{matches:[],mails:[],news:[],events:[]},flags:{setupPending:!setupDone,agRefundV1:1}};
   var k,i;
   for(k in LEAGUES){ if(!has(LEAGUES,k)) continue;
     g.members[k]=LEAGUES[k].ids.slice();

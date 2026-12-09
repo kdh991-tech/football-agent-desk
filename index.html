@@ -2035,27 +2035,21 @@ function advanceOne(){
   if(md==='12-31'){ expireClubContracts(false); endSeason(); }
 }
 function advanceToNextMatch(){
-  var guard=0, hasClub=false, i, prevM=G.mails.length;
+  var guard=0, hasClub=false, i;
   for(i=0;i<G.players.length;i++){
     if(G.players[i].clubId&&CLUBS[G.players[i].clubId]){ hasClub=true; break; }
   }
   while(guard++<120){
     var mBefore=G.tick.matches.length;
+    var mailBefore=G.tick.mails.length;
+    var evBefore=G.tick.events.length;
     advanceOne();
     if(G.tick.matches.length>mBefore) break;
+    if(G.tick.mails.length>mailBefore) break;
+    if(G.tick.events.length>evBefore) break;
     if(LAST_MATCH&&!hasClub) break;
     var md=G.date.slice(5);
     if(md==='01-01'||md==='06-20') break;
-    if(G.mails.length>prevM){
-      var hasActionMail=false, mi;
-      for(mi=prevM;mi<G.mails.length;mi++){
-        var mk=G.mails[mi]&&G.mails[mi].kind;
-        if(mk==='offer'||mk==='proposal'||mk==='fa_offer'||mk==='test'||mk==='rival'||mk==='bosman'||mk==='contract'){ hasActionMail=true; break; }
-      }
-      if(hasActionMail) break;
-      prevM=G.mails.length;
-    }
-    if(G.tick.events.length>0 && /계약 만료|이적 확정|보스만 합류|방출/.test(G.tick.events.join(' '))) break;
   }
   save();
 }
@@ -6361,7 +6355,7 @@ function viewDesk(){
   '</div>';
   html+='<div class="adv">'+
     '<button class="btn btn-o" data-act="adv" data-id="1">+1일</button>'+
-    '<button class="btn btn-p" data-act="adv" data-id="match">다음 경기까지</button>'+
+    '<button class="btn btn-p" data-act="adv" data-id="match">다음 ▶</button>'+
     '<button class="btn btn-o" data-act="adv" data-id="7">+7일</button>'+
   '</div>';
   var kwi=windowStatFor(true), owi=windowStatFor(false);
@@ -7883,7 +7877,7 @@ function doAdvance(mode){
   var before=G.cal.played;
   if(mode==='match'){
     advanceToNextMatch();
-    if(G.cal.played===before&&!G.tick.matches.length) toast('예정된 경기가 없습니다');
+    if(G.cal.played===before&&!G.tick.matches.length&&!G.tick.mails.length) toast('별다른 소식 없이 시간이 지났습니다');
   } else {
     advanceDays(+mode);
   }
@@ -8163,7 +8157,7 @@ function boot(){
   if(!G.flags.intro){
     G.flags.intro=1; save();
     UI.sheet={type:'info',title:'에이전시 데스크 시작하기',
-      text:'당신은 '+repName()+'입니다. 선수와 구단 사이에서 계약을 만들어내는 에이전트입니다.\n\n· [+1일] [다음 경기까지] [+7일] 을 누르면 시간이 흐릅니다.\n· 처음에는 소속 선수가 0명입니다. [스카우트]에서 한국 유망주·FA를 골라 에이전시 전속 계약(1~6년)을 맺으세요.\n· 전속 계약에는 계약금이 들고, 만료 90일 전부터 재계약할 수 있습니다. 재계약을 미루면 경쟁 에이전트가 접근합니다.\n· 해외 무대는 [스카우트] 탭의 스카우트 망에서 7일 출장을 보내거나 지부를 세우면 열립니다(지부는 매달 월급이 나갑니다).\n\n먼저 [스카우트]에서 첫 선수를 만나 보세요.\n\n· 헤더의 [⚙️ 로스터]에서 리그·구단 이름을 직접 바꾸거나 JSON으로 불러올 수 있습니다.'};
+      text:'당신은 '+repName()+'입니다. 선수와 구단 사이에서 계약을 만들어내는 에이전트입니다.\n\n· [+1일] [다음 ▶] [+7일] 을 누르면 시간이 흐릅니다. [다음 ▶] 은 새 메일이나 소속 선수 경기·주요 일정이 있는 날 자동으로 멈춥니다.\n· 처음에는 소속 선수가 0명입니다. [스카우트]에서 한국 유망주·FA를 골라 에이전시 전속 계약(1~6년)을 맺으세요.\n· 전속 계약에는 계약금이 들고, 만료 90일 전부터 재계약할 수 있습니다. 재계약을 미루면 경쟁 에이전트가 접근합니다.\n· 해외 무대는 [스카우트] 탭의 스카우트 망에서 7일 출장을 보내거나 지부를 세우면 열립니다(지부는 매달 월급이 나갑니다).\n\n먼저 [스카우트]에서 첫 선수를 만나 보세요.\n\n· 헤더의 [⚙️ 로스터]에서 리그·구단 이름을 직접 바꾸거나 JSON으로 불러올 수 있습니다.'};
   }
   render();
 }

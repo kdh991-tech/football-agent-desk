@@ -4900,20 +4900,22 @@ function breakAgencyContract(pid,reason){
     toast('자금이 부족합니다 (위약금 '+won(info.penalty)+')','err');
     return false;
   }
-  var randPct=ri(1,5)/100, pctInt=Math.round(randPct*100);
+  var randPct=(rKey==='노코멘트'?ri(0,10):ri(1,5))/100, pctInt=Math.round(randPct*100);
   G.agency.cash-=info.penalty;
   addRep(-info.repLoss);
-  if(!G.agency.scoutPenalties) G.agency.scoutPenalties=[];
-  G.agency.scoutPenalties.push({until:addDays(G.date,30),pct:randPct,reason:rKey});
-  G.agency.scoutPenaltyUntil=addDays(G.date,30);
-  G.agency.scoutPenalty=agencyScoutPenalty();
+  if(randPct>0){
+    if(!G.agency.scoutPenalties) G.agency.scoutPenalties=[];
+    G.agency.scoutPenalties.push({until:addDays(G.date,30),pct:randPct,reason:rKey});
+    G.agency.scoutPenaltyUntil=addDays(G.date,30);
+    G.agency.scoutPenalty=agencyScoutPenalty();
+  }
   publish('agency_break',{playerName:p.name,clubId:p.clubId,penalty:info.penalty,agName:G.agency.name,reason:rKey,reasonLabel:rInfo.label,penPct:pctInt});
   G.players.splice(idx,1);
   if(G.mails) for(i=0;i<G.mails.length;i++){
     if(G.mails[i].deal&&G.mails[i].deal.playerId===pid&&!G.mails[i].deal.done) G.mails[i].deal.done=true;
   }
-  addFeed('✂️',p.name+' 전속 계약 파기 ('+rKey+' · 스카우트 -'+pctInt+'%p/30일)');
-  toast(p.name+' 계약 파기 ('+rKey+') · 신문 기사 발행 및 30일간 스카우트 수락률 -'+pctInt+'%p');
+  addFeed('✂️',p.name+' 전속 계약 파기 ('+rKey+(pctInt>0?' · 스카우트 -'+pctInt+'%p/30일':' · 수락률 변동 없음')+')');
+  toast(p.name+' 계약 파기 ('+rKey+') · 신문 기사 발행'+(pctInt>0?' 및 30일간 스카우트 수락률 -'+pctInt+'%p':' (수락률 변동 없음)'));
   save();
   return true;
 }
@@ -7961,7 +7963,7 @@ function sheetBreakAgency(pid){
   }
   h+='</div>';
   h+='<div class="kv"><span class="k">선택 사유</span><span class="v">'+esc(rInfo.label)+'</span></div>';
-  h+='<div class="kv"><span class="k">30일 스카우트 수락률</span><span class="v" style="color:var(--red)">-1~5%p 랜덤'+(curPen>0?' (현재 -'+Math.round(curPen*100)+'%p 누적 중)':'')+'</span></div>';
+  h+='<div class="kv"><span class="k">30일 스카우트 수락률</span><span class="v" style="color:var(--red)">'+(sel==='노코멘트'?'0~10%p 랜덤':'-1~5%p 랜덤')+(curPen>0?' (현재 -'+Math.round(curPen*100)+'%p 누적 중)':'')+'</span></div>';
   h+='<div class="hint" style="margin:6px 0 10px">파기 시 선택한 사유로 신문 속보 기사가 발행되며, 30일간 스카우트 수락률 페널티가 누적 중첩됩니다.</div>';
   h+='<div class="btnrow"><button class="btn btn-o" data-act="close">취소</button>'+
     '<button class="btn btn-d" data-act="breakAgExec" data-id="'+p.id+'">'+sel+' 사유로 파기</button></div>';

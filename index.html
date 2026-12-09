@@ -8,10 +8,10 @@
 <title>풋볼 에이전트 데스크</title>
 <style>
 :root{
-  --paper:#f4f7f6; --paper2:#eef2f1; --card:#ffffff; --ink:#0f2233; --ink2:#4a5b68;
-  --line:#dde5e4; --line2:#e9efee; --muted:#7b8c94;
+  --paper:#e7f2eb; --paper2:#dcebe2; --card:#ffffff; --ink:#0f2233; --ink2:#3e574d;
+  --line:#cde0d4; --line2:#e1eee6; --muted:#6c8279;
   --field:#0e9f6e; --field2:#0a7a55; --field-soft:#e7f7f0;
-  --hd-bg:#0f2b3f; --hd-ink:#f6faf9;
+  --hd-bg:#0b3526; --hd-ink:#f6faf9;
   --gold:#c68a1e; --gold-soft:#fdf3dc; --gold-ink:#5c4106;
   --red:#c33b30; --red-soft:#fdecea; --blue:#2b6cb0; --blue-soft:#e8f1fb;
   --purple:#5b4b9a; --purple-soft:#efecfa;
@@ -359,8 +359,8 @@ select{appearance:none;background-image:linear-gradient(45deg,transparent 50%,va
    THEME — 밝고 깔끔한 스포티 화이트 · 에메랄드 · 딥네이비
    ========================================================= */
 body{background:
-  radial-gradient(1100px 520px at 12% -12%, #e7f7f0 0%, rgba(231,247,240,0) 60%),
-  radial-gradient(900px 460px at 108% -6%, #eaf1fb 0%, rgba(234,241,251,0) 55%),
+  radial-gradient(1100px 520px at 14% -8%, rgba(255,255,255,.45) 0%, rgba(255,255,255,0) 60%),
+  repeating-linear-gradient(0deg, rgba(14,159,110,.055) 0 42px, rgba(255,255,255,.16) 42px 84px),
   var(--paper);
   background-attachment:fixed;}
 .app{max-width:960px;margin:0 auto;padding-bottom:calc(80px + env(safe-area-inset-bottom));}
@@ -373,8 +373,8 @@ body{background:
 }
 
 /* ---- header ---- */
-.hd{background:linear-gradient(135deg,#0f2b3f 0%,#143b52 58%,#0d5f47 100%);color:var(--hd-ink);
-  border-bottom:0;box-shadow:0 6px 20px rgba(15,43,63,.16);
+.hd{background:linear-gradient(135deg,#0b3526 0%,#0f4d36 55%,#126949 100%);color:var(--hd-ink);
+  border-bottom:2px solid rgba(255,255,255,.28);box-shadow:0 6px 20px rgba(11,53,38,.18);
   padding:calc(10px + env(safe-area-inset-top)) 16px 12px;}
 .hd::after{display:none}
 @media (min-width:1000px){ .hd{border-radius:0 0 18px 18px;margin:0 8px} }
@@ -403,7 +403,7 @@ body{background:
 
 /* ---- surfaces ---- */
 .card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow)}
-.sec-hd h2{font-size:12px;letter-spacing:.12em;color:var(--ink2)}
+.sec-hd h2{font-size:12px;letter-spacing:.12em;color:#1d4e3a}
 .ticket{border-radius:16px;box-shadow:0 10px 26px rgba(15,43,63,.08)}
 .ticket-top{background:linear-gradient(135deg,#0e9f6e 0%,#0b7d59 100%);color:#f2fffa;padding:15px 16px}
 .ticket-top .kicker{color:rgba(242,255,250,.72)}

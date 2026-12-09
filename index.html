@@ -6458,7 +6458,7 @@ function clubRemGamesLine(cid){
   return '남은 경기: '+parts.join(' · ');
 }
 function playerRow(p){
-  var av=p.pos==='GK'?'ava gk':(dispPos(p.pos)==='FW'?'ava fw':'ava');
+  var av=p.pos==='GK'?'ava gk':(posGroup(p.pos)==='FW'?'ava fw':'ava');
   var ini=esc(p.name.slice(0,1));
   if(/^[A-Za-z]/.test(p.name)) ini=esc(p.name.slice(0,2).toUpperCase());
   var loan=p.loanFrom?' / 원소속: '+esc(CLUBS[p.loanFrom].name):'';
@@ -6521,7 +6521,7 @@ function viewRoster(){
 /* ---------------- scouting ---------------- */
 function scoutClubName(s){ return s.clubId?CLUBS[s.clubId].name:'FA (자유계약)'; }
 function scoutPass(s){
-  var f=UI.scout, g=dispPos(s.pos);
+  var f=UI.scout, g=posGroup(s.pos);
   if(s.region&&!netOpen(s.region)) return false;
   if(f.pos!=='all'&&g!==f.pos) return false;
   if(f.age==='u21'&&s.age>21) return false;

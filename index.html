@@ -430,7 +430,7 @@ body{background:
 .btn-p:active{box-shadow:none}
 .btn-g{background:linear-gradient(180deg,#e0a53a,#c68a1e);color:#3d2a00}
 .btn-o{background:#fff;border-color:var(--line);color:var(--ink2)}
-.btn-d{background:var(--red-soft);color:var(--red);border-color:#f6d7d3}
+.btn-d{background:var(--red-soft);color:var(--red);border:1.5px solid #e29b93}
 .btn-s{border-radius:8px}
 .tag{border-radius:999px;padding:2px 8px;font-size:10px;letter-spacing:.01em}
 .tag-green{background:var(--field-soft);color:#08734f}
@@ -7777,7 +7777,7 @@ function sheetPlayer(id){
       '<div class="hint" style="margin-top:5px">전속 계약이 D-'+Math.max(0,agencyLeft(p))+'입니다. 재계약하지 않으면 만료와 함께 소속에서 제외되고, 경쟁 에이전트가 접근할 수 있습니다.</div>';
   }
   var bi=agencyBreakInfo(p);
-  h+='<div class="rule"></div><div class="btnrow" style="margin-top:6px"><button class="btn btn-r" data-act="breakAgConfirm" data-id="'+p.id+'">에이전시 계약 파기 ('+(bi.penalty>0?'위약금 '+won(bi.penalty):'위약금 없음')+')</button></div>'+
+  h+='<div class="rule"></div><div class="btnrow" style="margin-top:6px"><button class="btn btn-d" data-act="breakAgConfirm" data-id="'+p.id+'">에이전시 계약 파기 ('+(bi.penalty>0?'위약금 '+won(bi.penalty):'위약금 없음')+')</button></div>'+
     '<div class="hint" style="margin-top:4px">중도 해지 시 남은 기간에 따라 위약금과 입지 하락(-'+bi.repLoss+'pt)이 적용됩니다.</div>';
   h+='</div>';
   return h;

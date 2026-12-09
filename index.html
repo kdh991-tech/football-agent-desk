@@ -843,8 +843,8 @@ var NAT_POOLS={
   afr: [['NG',12],['GH',10],['SN',8],['CM',8],['CI',7],['MA',6],['EG',10],['ZA',10],['MW',9],['KE',6],['TZ',5],['UG',5],['ZM',5],['ZW',4],['MG',4],['SS',3],['DZ',4],['TN',3],['BR',3],['FR',2]]
 };
 var LOCAL_NAT={kr1:'KR',kr2:'KR',kr3:'KR',kr4:'KR',kruni:'KR',krhs:'KR',jp1:'JP',jp2:'JP',jp3:'JP',jpfl:'JP',jp5:'JP',jpuni:'JP',
-  eng1:'EN',eng2:'EN',eng3:'EN',eng4:'EN',sco1:'EN',sco2:'EN',sco3:'EN',sco4:'EN',esp1:'ES',esp2:'ES',ita1:'IT',ita2:'IT',ita3a:'IT',ita3b:'IT',ita3c:'IT',
-  ger1:'DE',ger2:'DE',ger3:'DE',fra1:'FR',fra2:'FR',ned1:'NL',ned2:'NL',den1:'DK',nor1:'NO',swe1:'SE',cro1:'HR',srb1:'RS',
+  eng1:'EN',eng2:'EN',eng3:'EN',eng4:'EN',sco1:'EN',sco2:'EN',sco3:'EN',sco4:'EN',esp1:'ES',esp2:'ES',esp3:'ES',ita1:'IT',ita2:'IT',ita3a:'IT',ita3b:'IT',ita3c:'IT',
+  ger1:'DE',ger2:'DE',ger3:'DE',fra1:'FR',fra2:'FR',fra3:'FR',ned1:'NL',ned2:'NL',den1:'DK',nor1:'NO',swe1:'SE',cro1:'HR',srb1:'RS',
   ksa1:'SA',ksa2:'SA',uae1:'AE',qat1:'QA',tha1:'TH',idn1:'ID',chn1:'CN',chn2:'CN',sgp1:'SG',myn1:'MY',mng1:'MN',aus1:'AU',nzl1:'NZ',usa1:'US',can1:'CA',za1:'ZA',eg1:'EG',mw1:'MW',
   vie1:'VN',vie2:'VN',mys1:'MY',mys2:'MY',
   bra1:'BR',bra2:'BR',arg1:'AR',arg2:'AR',uru1:'UY',chi1:'CL'};
@@ -2151,8 +2151,8 @@ function dailyPlayerTick(){
 var REAL_ROUNDS={
   kr1:38,kr2:39,kr3:28,kr4:24,kruni:18,krhs:20,
   jp1:38,jp2:38,jp3:38,jpfl:30,jp5:18,jp5_hok:14,jp5_toh:18,jp5_hsn:14,jp5_tok:14,jp5_kns:14,jp5_chg:18,jp5_shk:14,jp5_kyu:18,jpuni:22,jphs:18,
-  eng1:38,eng2:46,eng3:46,eng4:46,esp1:38,esp2:42,ita1:38,ita2:38,ita3a:38,ita3b:38,ita3c:38,
-  ger1:34,ger2:34,ger3:38,fra1:34,fra2:34,ned1:34,ned2:38,
+  eng1:38,eng2:46,eng3:46,eng4:46,esp1:38,esp2:42,esp3:38,ita1:38,ita2:38,ita3a:38,ita3b:38,ita3c:38,
+  ger1:34,ger2:34,ger3:38,fra1:34,fra2:34,fra3:32,ned1:34,ned2:38,
   sui1:38,sui2:36,sco1:38,sco2:36,sco3:36,sco4:36,irl1:36,irl2:36,
   wal1:32,wal2n:30,wal2s:30,cze1:35,cze2:30,den1:32,nor1:30,fin1:27,swe1:30,cro1:36,srb1:37,hun1:33,aut1:32,
   usa1:34,can1:28,ksa1:34,ksa2:34,uae1:26,qat1:22,
@@ -5106,6 +5106,7 @@ function proactiveOffers(){
           if(c2.league===curLg&&c2.str<=curStr+2) continue; /* 같은 리그는 확실한 상위 팀만 */
           if(!canMovePlayer(p,cid2)) continue;
           if(farMoveBlocked(p,cid2)) continue;
+          if(c2.conf==='ARB'&&!arabOfferOk(p,c2,curLg,curTier)) continue;  /* 아랍 오퍼 — K1·K2 또는 검증된 고오버롤 선수만 */
           var maxStr=p.ovr+(superHot?16:12);
           if(c2.str<p.ovr-4||c2.str>maxStr) continue;
           if(isSea&&(c2.conf==='SAM'||c2.conf==='AFR'||c2.conf==='AME'||c2.conf==='ARB')) continue;
@@ -5132,8 +5133,22 @@ function proactiveOffers(){
           else if(isKr){
             if((c2.league==='jp1'&&curTier<=2)||c2.league==='jp2') w+=5;
             else if(c2.league==='chn1'||c2.league==='chn2') w+=4;
-            else if(c2.conf==='ARB') w+=2;
+            else if(c2.conf==='ARB') w+=2.5;
             else if(c2.conf==='KOR'&&c2.str>curStr+2) w+=3;
+          }
+          /* 유럽 오퍼 — 선수 오버롤과 구단 전력이 맞을 때 자연스럽게 (K리그·아시아에서도) */
+          if(c2.conf==='EUR'&&isKr){
+            if(p.ovr>=72){
+              if(c2.str>=78) w+=6;                              /* 유럽 상위권 구단 */
+              else if((c2.tier||4)<=2) w+=4;                    /* 상위 리그 중·하위권 */
+              else w+=2.5;
+            } else if(p.ovr>=66){
+              if((c2.tier||4)>=2) w+=5;                          /* 유럽 2·3부·중하위권 */
+              else if(c2.str<=p.ovr+4) w+=3;
+              else w+=1.5;
+            } else {
+              w*=0.6;                                            /* 66 미만은 유럽행 드물게 */
+            }
           }
           pool.push([cid2,w]);
         }
@@ -5258,6 +5273,14 @@ function playerRefLevel(p){
   }
   return {tier:4,avg:50,conf:null,region:null,lg:null};
 }
+/* 아랍(중동) 오퍼 허용 여부 — K1·K2 또는 검증된 고오버롤 선수만, K3·K4 등 하부리그는 제외 */
+function arabOfferOk(p,c,curLg,curTier){
+  var ovr=p.ovr||50;
+  if(curLg==='kr3'||curLg==='kr4') return false;
+  if((curTier||4)>=3&&ovr<68) return false;
+  if(curLg!=='kr1'&&curLg!=='kr2') return ovr>=66;
+  return ovr>=60;
+}
 /* 대륙 간 장거리 역오퍼가 현실적인지 — true면 차단 */
 function farMoveBlocked(p,toCid){
   if(!p) return false;
@@ -5266,6 +5289,13 @@ function farMoveBlocked(p,toCid){
   var ovr=p.ovr||50, toT=toC.tier||4, hot=playerHotNow(p), jump;
   var elite=(ovr>=70);                       /* 실력으로 검증된 선수는 하부리그 이력만으로 묶지 않는다 */
   if(!ref.region||!tr) return false;
+  /* 아랍(중동) 오퍼 — K1·K2 또는 검증된 고오버롤 선수 위주, K3·K4 등 하부리그는 제외 */
+  if(toC.conf==='ARB'&&ref.conf!=='ARB'){
+    if(ref.lg==='kr3'||ref.lg==='kr4') return true;
+    if(ref.tier>=3&&ovr<68) return true;
+    if(ref.lg!=='kr1'&&ref.lg!=='kr2'&&ovr<66) return true;
+    if((ref.lg==='kr1'||ref.lg==='kr2')&&ovr<60) return true;
+  }
   if(ref.conf&&ref.conf===toC.conf) return false;                             /* 같은 리그권 */
   if(ref.conf&&confGroupOf(ref.conf)===confGroupOf(toC.conf)){               /* 한·일·아시아 안의 이동 */
     if(ref.tier>=3&&!elite){

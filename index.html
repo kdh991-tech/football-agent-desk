@@ -2039,7 +2039,7 @@ function advanceToNextMatch(){
   for(i=0;i<G.players.length;i++){
     if(G.players[i].clubId&&CLUBS[G.players[i].clubId]){ hasClub=true; break; }
   }
-  while(guard++<120){
+  while(guard++<10){
     var mBefore=G.tick.matches.length;
     var mailBefore=G.tick.mails.length;
     var evBefore=G.tick.events.length;

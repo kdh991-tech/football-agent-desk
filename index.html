@@ -3940,14 +3940,30 @@ function fixKrScouts(){
 /* ---------- 에이전시 전속 계약 ---------- */
 function agencyBonus(o,years){ return 0; }
 function agencyRenewFee(p,years){ return 0; }
+function agencyScoutPenalty(){
+  if(!G||!G.agency) return 0;
+  var arr=G.agency.scoutPenalties, sum=0, keep=[], i;
+  if(arr&&arr.length){
+    for(i=0;i<arr.length;i++){
+      if(arr[i]&&arr[i].until&&G.date<=arr[i].until){
+        sum+=(arr[i].pct||0);
+        keep.push(arr[i]);
+      }
+    }
+    G.agency.scoutPenalties=keep;
+  } else if(G.agency.scoutPenaltyUntil&&G.date<=G.agency.scoutPenaltyUntil){
+    sum+=(G.agency.scoutPenalty||0);
+  }
+  return sum;
+}
 function signScout(sid,years){
   var i,s=null;
   for(i=0;i<G.scouts.length;i++) if(G.scouts[i].id===sid) s=G.scouts[i];
   if(!s) return {ok:false};
   years=clamp(+years||2,1,6);
   var bonus=0;
-  var pr=0.34+(s.interest-50)/170+G.agency.rep*0.05+(s.age<=22?0.05:0)-(years-2)*0.035;
-  pr=clamp(pr,0.06,0.9);
+  var pr=0.34+(s.interest-50)/170+G.agency.rep*0.05+(s.age<=22?0.05:0)-(years-2)*0.035-agencyScoutPenalty();
+  pr=clamp(pr,0.04,0.9);
   if(chance(pr)){
     var isAm=!!(s.clubId&&CLUBS[s.clubId]&&(CLUBS[s.clubId].tier||4)>=5);
     var p=mkPlayer('p'+(G.cid++),s.name,s.nat,s.age,s.pos,s.clubId||null,s.fa?'FA':(isAm?'아마추어':'후보'),
@@ -4866,10 +4882,19 @@ function agencyBreakInfo(p){
   var repLoss=remD>0?Math.min(28,6+Math.round(remY*5)):3;
   return {remD:remD,penalty:penalty,repLoss:repLoss};
 }
-function breakAgencyContract(pid){
+var BREAK_REASONS={
+  '실력':{pct:0.03,label:'기량·퍼포먼스 미달'},
+  '태도':{pct:0.04,label:'프로 의식·태도 문제'},
+  '나이':{pct:0.02,label:'세대교체·에이징 커브'},
+  '금액':{pct:0.05,label:'수수료·조건 이견'},
+  '노코멘트':{pct:0.01,label:'사유 비공개(노코멘트)'}
+};
+function breakAgencyContract(pid,reason){
   var idx=-1, i, p=null;
   for(i=0;i<G.players.length;i++) if(G.players[i].id===pid){ p=G.players[i]; idx=i; break; }
   if(!p) return false;
+  var rKey=(reason&&BREAK_REASONS[reason])?reason:'노코멘트';
+  var rInfo=BREAK_REASONS[rKey];
   var info=agencyBreakInfo(p);
   if(G.agency.cash<info.penalty){
     toast('자금이 부족합니다 (위약금 '+won(info.penalty)+')','err');
@@ -4877,13 +4902,17 @@ function breakAgencyContract(pid){
   }
   G.agency.cash-=info.penalty;
   addRep(-info.repLoss);
-  publish('agency_break',{playerName:p.name,clubId:p.clubId,penalty:info.penalty,agName:G.agency.name});
+  if(!G.agency.scoutPenalties) G.agency.scoutPenalties=[];
+  G.agency.scoutPenalties.push({until:addDays(G.date,30),pct:rInfo.pct,reason:rKey});
+  G.agency.scoutPenaltyUntil=addDays(G.date,30);
+  G.agency.scoutPenalty=agencyScoutPenalty();
+  publish('agency_break',{playerName:p.name,clubId:p.clubId,penalty:info.penalty,agName:G.agency.name,reason:rKey,reasonLabel:rInfo.label,penPct:Math.round(rInfo.pct*100)});
   G.players.splice(idx,1);
   if(G.mails) for(i=0;i<G.mails.length;i++){
     if(G.mails[i].deal&&G.mails[i].deal.playerId===pid&&!G.mails[i].deal.done) G.mails[i].deal.done=true;
   }
-  addFeed('✂️',p.name+' 에이전시 전속 계약 파기'+(info.penalty?' (위약금 '+won(info.penalty)+' · 입지 -'+info.repLoss+'pt)':' (입지 -'+info.repLoss+'pt)'));
-  toast(p.name+' 에이전시 전속 계약이 파기되었습니다');
+  addFeed('✂️',p.name+' 전속 계약 파기 ('+rKey+' · 스카우트 -'+Math.round(rInfo.pct*100)+'%p/30일)');
+  toast(p.name+' 계약 파기 ('+rKey+') · 신문 기사 발행 및 30일간 스카우트 수락률 -'+Math.round(rInfo.pct*100)+'%p');
   save();
   return true;
 }
@@ -6170,13 +6199,28 @@ function buildArticle(type,o){
   if(type==='agency_break'){
     var pnm=o.playerName||'해당 선수', agn=o.agName||(G&&G.agency&&G.agency.name)||'에이전시';
     var clubNm=(o.clubId&&CLUBS[o.clubId])?CLUBS[o.clubId].name:'FA 신분';
+    var rk=o.reason||'노코멘트';
+    var rTitle={
+      '실력':'기량 미달 이유로 전속 계약 중도 파기',
+      '태도':'태도·프로의식 갈등 끝에 전속 계약 파기',
+      '나이':'에이징 커브 판단… 전속 계약 중도 해지',
+      '금액':'조건·수수료 이견 끝 전속 계약 파기',
+      '노코멘트':'사유 비공개로 전속 계약 전격 파기'
+    }[rk]||'전속 계약 중도 파기';
+    var rDetail={
+      '실력':'에이전시 측은 최근 경기력과 성장세에 대한 실력 판단이 해지 배경으로 전해졌다.',
+      '태도':'관계자에 따르면 선수와의 프로 의식 및 태도 문제를 둘러싼 이견이 결정적이었다는 후문이다.',
+      '나이':'에이전시 포트폴리오 재편 과정에서 연령대와 향후 커리어 전망을 고려한 세대교체 차원의 결정으로 알려졌다.',
+      '금액':'계약 조건과 수수료 배분을 둘러싼 금전적 이견을 끝내 좁히지 못한 것으로 전해졌다.',
+      '노코멘트':'양측 모두 구체적인 파기 사유에 대해서는 노코멘트로 일관하며 조용한 결별을 택했다.'
+    }[rk]||'';
     by=mediaForClub(o.clubId);
     return mkArt({type:'agency_break',cls:'wire',media:MEDIA[by.media].name,mast:MEDIA[by.media].tag,reporter:by.name,
-      kicker:'전속 해지',
-      title:pnm+', '+agn+'와 전속 계약 중도 파기… 에이전트 시장 파장',
+      kicker:'전속 해지 · '+rk,
+      title:pnm+', '+agn+'와 '+rTitle,
       lead:(o.clubId?clubNm+' 소속 ':'FA 신분 ')+pnm+'가 '+agn+'와의 매니지먼트 계약을 전격 해지했다.',
-      body:[agn+' 측은 잔여 계약 기간에 따른 해지 절차를 마쳤으며'+(o.penalty?' 위약금 '+won(o.penalty)+' 정산과 함께':'')+' 공식 결별을 선언했다.',
-        '업계 관계자는 "중도 계약 파기는 양측 모두에게 부담이 남는 결정인 만큼, 향후 다른 에이전시의 영입 경쟁이 치열해질 것"이라고 전했다.'],
+      body:[rDetail,
+        agn+' 측은 잔여 계약에 따른 '+(o.penalty?'위약금 '+won(o.penalty)+' 정산을 ':'해지 절차를 ')+'마쳤으며, 업계에서는 이번 여파로 향후 한 달간 '+agn+'의 신규 선수 영입 협상에도 적잖은 시선이 쏠릴 것으로 보고 있다.'],
       clubId:o.clubId||null});
   }
   if(type==='release'){
@@ -8544,10 +8588,13 @@ function handleAct(act,id){
   if(act==='resetConfirm'){ openSheet({type:'confirm',title:'게임 초기화',danger:true,yesLabel:'처음부터',
       text:'저장된 에이전시 운영 기록이 모두 삭제되고 새 에이전시 설립 화면으로 이동합니다.',act2:'reset'}); return; }
   if(act==='breakAgConfirm'){
-    var bp=findPlayer(id); if(!bp) return;
-    var bi=agencyBreakInfo(bp);
-    openSheet({type:'confirm',title:'에이전시 전속 계약 파기',danger:true,yesLabel:'계약 파기',id:id,act2:'breakag',
-      text:bp.name+' 선수와의 전속 계약을 중도 파기합니다. (잔여 '+bi.remD+'일 · 위약금 '+(bi.penalty>0?won(bi.penalty):'없음')+' · 입지 -'+bi.repLoss+'pt)'});
+    UI.breakReason=UI.breakReason||'실력';
+    openSheet({type:'break_agency',id:id});
+    return;
+  }
+  if(act==='breakreason'){ UI.breakReason=id; render(); return; }
+  if(act==='breakAgExec'){
+    if(breakAgencyContract(id,UI.breakReason||'실력')){ closeSheet(); render(); }
     return;
   }
 }

@@ -1216,7 +1216,7 @@ function genCareer(o,year){
       else reason=pickWeighted([['계약 만료',56],['부진 방출',22],['전력외 방출',22]]);
       fee=(reason==='이적')?histFeeOf(ovr,birth+yrs,c.cid):0;
       var e1=add(fy,curY,c.name,c.league,st,reason,fee);
-      if(e1) e1.awards=genPastAwards(pos,ovr,st,tiers[i],yrs,fy-birth);
+      if(e1) e1.awards=genPastAwards(pos,ovr,st,tiers[i],yrs,fy-birth,curY-1,c.league,curY);
     } else {
       var nxt=tiers[i+1];
       var up=(nxt!==undefined&&nxt<tiers[i]);
@@ -1229,26 +1229,33 @@ function genCareer(o,year){
       else reason=pickWeighted([['이적',44],['계약 만료',22],['부진 방출',14],['전력외 방출',12],['임대 복귀',8]]);
       fee=(reason==='이적')?histFeeOf(ovr,birth+len,c.cid):0;
       var e2=add(fy,fy+len-1,c.name,c.league,st,reason,fee);
-      if(e2) e2.awards=genPastAwards(pos,ovr,st,tiers[i],yrs,fy-birth,fy+len-1,c.league);
+      if(e2) e2.awards=genPastAwards(pos,ovr,st,tiers[i],yrs,fy-birth,fy+len-1,c.league,curY);
     }
   }
   return out;
 }
-function genPastAwards(pos,ovr,st,tier,yrs,ageStart,yrEnd,lgShort){
+function genPastAwards(pos,ovr,st,tier,yrs,ageStart,yrEnd,lgShort,curY){
   var aw=[], apps=(st&&st.apps)||0, goals=(st&&st.goals)||0, asts=(st&&st.asts)||0;
-  var bonus=(ovr>=68?0.06:(ovr>=60?0.03:0))+(tier<=2?0.03:0);
-  var ty=yrEnd||2025, awL=lgShort||'리그';
-  if(apps<8||yrs<1) return aw;
-  /* 대부분 수상 없음 — 간혹 팀 우승이나 개인 수상 1~2개 */
-  if(chance(0.08+bonus)) aw.push(chance(0.65)?'🏆 '+ty+' '+awL+' 우승':'🏆 '+ty+' 컵대회 우승');
+  var maxY=(curY?curY-1:2023);
+  var ty=Math.min(yrEnd||maxY, maxY), awL=lgShort||'리그';
+  if(apps<12||yrs<1||tier>=5) return aw;
+  /* 대부분 무관 — 리그 수준·오버롤에 맞게 아주 드물게만 과거 수상 부여 */
+  if(tier===1){
+    if(chance(0.05+(ovr>=68?0.05:0))) aw.push(chance(0.68)?'🏆 '+ty+' '+awL+' 우승':'🏆 '+ty+' 컵대회 우승');
+  } else if(tier===2){
+    if(chance(0.04+(ovr>=64?0.03:0))) aw.push('🏆 '+ty+' '+awL+' 우승');
+  } else if(tier<=4){
+    if(chance(0.025)) aw.push('🏆 '+ty+' '+awL+' 우승');
+  }
   var gpg=goals/Math.max(1,yrs), apg=asts/Math.max(1,yrs);
+  var indBonus=(ovr>=68?0.03:(ovr>=60?0.015:0));
   if(pos==='GK'){
-    if(chance(0.06+bonus)) aw.push('🧤 '+ty+' '+awL+' 최우수 GK');
+    if(chance(0.03+indBonus)) aw.push('🧤 '+ty+' '+awL+' 최우수 GK');
   } else {
-    if(gpg>=13&&chance(0.28)) aw.push('🥇 '+ty+' '+awL+' 득점왕');
-    else if(apg>=9&&chance(0.26)) aw.push('🥇 '+ty+' '+awL+' 도움왕');
-    else if(ageStart<=21&&ovr>=58&&chance(0.09)) aw.push('🌟 '+ty+' '+awL+' 영플레이어상');
-    else if(chance(0.05+bonus)) aw.push(chance(0.35)?'⭐ '+ty+' '+awL+' MVP':'🏅 '+ty+' '+awL+' 베스트 XI');
+    if(gpg>=14&&chance(0.18)) aw.push('🥇 '+ty+' '+awL+' 득점왕');
+    else if(apg>=10&&chance(0.16)) aw.push('🥇 '+ty+' '+awL+' 도움왕');
+    else if(ageStart<=21&&ovr>=60&&chance(0.05)) aw.push('🌟 '+ty+' '+awL+' 영플레이어상');
+    else if(chance(0.025+indBonus)) aw.push(chance(0.3)?'⭐ '+ty+' '+awL+' MVP':'🏅 '+ty+' '+awL+' 베스트 XI');
   }
   return aw.slice(0,2);
 }

@@ -1375,7 +1375,7 @@ function mkPlayer(id,name,nat,age,pos,cid,status,until,salary,value,fee,ovr,extr
   }
   return p;
 }
-function newGame(startYear,agName,setupDone,ownerArg){
+function newGame(startYear,agName,setupDone,ownerArg,skipSave){
   var sy=(startYear&&+startYear>=2020&&+startYear<=2035)?(+startYear):2024;
   var nm=(agName&&String(agName).trim())?String(agName).trim():'스타 에이전시';
   var g={v:APP_V,date:sy+'-01-01',season:sy,
@@ -1400,7 +1400,7 @@ function newGame(startYear,agName,setupDone,ownerArg){
       '스카우트 탭의 한국 명단에서 유망주·FA를 골라 에이전시 전속 계약(1~6년)을 제안해 보세요. 전속 계약에는 계약금이 듭니다.',
       '일본·아시아·유럽 등 해외 무대는 스카우트 탭의 [스카우트 망]에서 자본을 투자해 권역을 열면 접촉할 수 있습니다.'],
     kind:'note'});
-  save();
+  if(!skipSave) save();
 }
 
 /* ---------- save / load ---------- */
@@ -1628,7 +1628,8 @@ function loadGame(){
       raw=localStorage.getItem(keys[ki]);
       if(!raw) continue;
       d=JSON.parse(raw);
-      if(!d||d.v!==APP_V||!d.date||!d.players||!d.leagues||!d.cont) continue;
+      if(!d||!d.date||!d.players||!d.leagues||!d.cont) continue;
+      if(!d.v) d.v=APP_V;
       if(!d.pending) d.pending=[];
       if(!d.tests) d.tests=[];
       if(!d.finalTables) d.finalTables={};
@@ -1639,9 +1640,9 @@ function loadGame(){
       if(!d.trust) d.trust={clubs:{}};
       if(!d.trust.clubs) d.trust.clubs={};
       if(!dataOk(d)){ d.members=d.members||{}; }
-      normalizeSave(d);
-      if(migrateWorld(d)) d.__mig=1;
-      if(catchUpAutumnLeagues(d,true)) d.__mig=1;
+      try{ normalizeSave(d); }catch(e1){ if(typeof console!=='undefined')console.warn('normalizeSave',e1); }
+      try{ if(migrateWorld(d)) d.__mig=1; }catch(e2){ if(typeof console!=='undefined')console.warn('migrateWorld',e2); }
+      try{ if(catchUpAutumnLeagues(d,true)) d.__mig=1; }catch(e3){ if(typeof console!=='undefined')console.warn('catchUpAutumn',e3); }
       if(ki===1) d.__mig=1;
       return d;
     }catch(e){ if(typeof console!=='undefined')console.warn('load failed',keys[ki],e); }

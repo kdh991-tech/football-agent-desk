@@ -702,11 +702,11 @@ var LEAGUE_DEF=[
 ];
 
 var CONTINENTALS=[
- {id:'ucl',name:'유럽 챔피언스 컵',short:'유챔컵',conf:'EUR',dates:['04-16','05-07','05-31'],slots:[['eng1',2],['esp1',2],['ita1',1],['ger1',1],['fra1',1],['ned1',1]]},
- {id:'uel',name:'유럽 오픈 컵',short:'유오픈',conf:'EUR',dates:['04-17','05-08','05-21'],slots:[['eng1',1],['esp1',1],['ita1',1],['ger1',1],['fra1',1],['sco1',1],['ned1',1],['aut1',1]]},
- {id:'uecl',name:'유럽 컨퍼런스 컵',short:'유컨퍼',conf:'EUR',dates:['04-17','05-08','05-28'],slots:[['eng2',1],['esp2',1],['ita2',1],['ger2',1],['fra2',1],['ned2',1],['sui1',1],['den1',1]]},
- {id:'acle',name:'아시아 엘리트 컵',short:'아엘리트',conf:'ASI',dates:['04-26','04-30','05-04'],slots:[['kr1',2],['jp1',2],['ksa1',1],['uae1',1],['qat1',1],['tha1',1]]},
- {id:'acl2',name:'아시아 챌린저 컵',short:'아챌린',conf:'ASI',dates:['03-12','04-16','05-17'],slots:[['kr1',1],['jp1',1],['chn2',1],['sgp1',1],['hkg1',1],['aus1',1],['idn1',1],['myn1',1]]},
+ {id:'ucl',name:'유럽 챔피언스 컵',short:'유챔컵',conf:'EUR',dates:['03-11','04-16','05-07','05-31'],slots:[['eng1',2],['esp1',2],['ita1',2],['ger1',2],['fra1',2],['ned1',1],['por1',1],['sco1',1],['aut1',1],['sui1',1],['cze1',1]]},
+ {id:'uel',name:'유럽 오픈 컵',short:'유오픈',conf:'EUR',dates:['03-12','04-17','05-08','05-21'],slots:[['eng1',2],['esp1',2],['ita1',1],['ger1',1],['fra1',1],['ned1',1],['por1',1],['sco1',1],['aut1',1],['sui1',1],['den1',1],['nor1',1],['swe1',1],['cro1',1]]},
+ {id:'uecl',name:'유럽 컨퍼런스 컵',short:'유컨퍼',conf:'EUR',dates:['03-12','04-17','05-08','05-28'],slots:[['eng1',1],['esp1',1],['ita1',1],['ger1',1],['fra1',1],['ned1',1],['por1',1],['sco1',1],['den1',1],['nor1',1],['swe1',1],['cro1',1],['srb1',1],['hun1',1],['fin1',1],['irl1',1]]},
+ {id:'acle',name:'아시아 엘리트 컵',short:'아엘리트',conf:'ASI',dates:['03-11','04-26','04-30','05-04'],slots:[['kr1',2],['jp1',2],['ksa1',2],['uae1',2],['qat1',2],['chn1',2],['tha1',1],['aus1',1],['mys1',1],['vie1',1]]},
+ {id:'acl2',name:'아시아 챌린저 컵',short:'아챌린',conf:'ASI',dates:['03-12','04-02','04-16','05-17'],slots:[['kr1',1],['jp1',1],['ksa1',1],['uae1',1],['qat1',1],['chn1',1],['tha1',1],['aus1',1],['mys1',1],['vie1',1],['idn1',1],['sgp1',1],['hkg1',1],['mac1',1],['myn1',1],['mng1',1]]},
  {id:'acgl',name:'아시아 프론티어 컵',short:'아프론',conf:'ASI',dates:['03-05','04-10','05-10'],slots:[['mng1',1],['mac1',1],['mdv1',1],['myn1',1],['gum1',1],['hkg1',1],['vie1',1],['mys1',1]]},
  {id:'concacaf',name:'북중미 챔피언스 컵',short:'북챔컵',conf:'AME',dates:['04-09','04-30','06-01'],slots:[['usa1',5],['can1',3]]},
  {id:'caf',name:'아프리카 챔피언스 컵',short:'아프챔',conf:'AFR',dates:['04-08','04-26','05-25'],slots:[['za1',3],['eg1',3],['mw1',2]]},

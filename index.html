@@ -1819,15 +1819,16 @@ function buildContBranch(def,first,usedTeams){
     teams=teams.concat(picked);
   }
   teams=teams.slice(0,8);
-  while(teams.length<8 && g++<20){
+  var targetN=(def.dates&&def.dates.length===4)?16:8;
+  while(teams.length<targetN && g++<40){
     pool=G.members[def.slots[0][0]]||[];
     if(!pool.length) break;
     cand=pool[teams.length%pool.length];
     if(teams.indexOf(cand)<0) teams.push(cand);
     else teams.push(pool[(teams.length+3)%pool.length]);
   }
-  return {id:def.id,name:def.name,short:def.short,dates:def.dates,teams:teams.slice(0,8),
-    alive:teams.slice(0,8),r:0,winner:null,results:[]};
+  return {id:def.id,name:def.name,short:def.short,dates:def.dates,teams:teams.slice(0,targetN),
+    alive:teams.slice(0,targetN),r:0,winner:null,results:[]};
 }
 function setupContinental(first){
   var i,def,usedTeams={};
@@ -6790,12 +6791,12 @@ function viewLeague(){
   var contSlots=[], ci, csi, acc, rankOff=0;
   if(typeof CONTINENTALS!=='undefined'){
     for(ci=0;ci<CONTINENTALS.length;ci++){
-      var cdef=CONTINENTALS[ci]; acc=0;
+      var cdef=CONTINENTALS[ci], capN=(cdef.dates&&cdef.dates.length===4)?16:8; acc=0;
       for(csi=0;csi<cdef.slots.length;csi++){
         var sLg=cdef.slots[csi][0], sN=cdef.slots[csi][1];
         if(!sN||(typeof G.members!=='undefined'&&!G.members[sLg])) continue;
-        if(acc<8&&sLg===lg){
-          var fitN=Math.min(sN,8-acc);
+        if(acc<capN&&sLg===lg){
+          var fitN=Math.min(sN,capN-acc);
           if(fitN>0){
             var allowCup=(cdef.id==='uel'||cdef.id==='uecl'||cdef.id==='acl2'||cdef.id==='acgl'||cdef.id==='concacaf'||cdef.id==='caf'||cdef.id==='lib');
             var cupNote='';
@@ -6968,12 +6969,13 @@ function viewLeague(){
   html+='</section>';
 
   /* continental */
-  html+='<section class="sec"><div class="sec-hd"><h2>대륙별 클럽대항전</h2><span class="more">8강 · 준결승 · 결승</span></div>';
+  html+='<section class="sec"><div class="sec-hd"><h2>대륙별 클럽대항전</h2><span class="more">16강 · 8강 · 준결승 · 결승</span></div>';
   for(i=0;i<CONTINENTALS.length;i++){
     var def=CONTINENTALS[i], br=G.cont[def.id];
     if(!br) continue;
+    var rndNames=(def.dates&&def.dates.length===4)?['16강','8강','준결승','결승']:['8강','준결승','결승'];
     html+='<div class="cupbox"><h4><span>'+esc(def.name)+'</span><span class="tag'+(br.winner?' tag-gold':'')+'">'+
-      (br.winner?'우승 '+esc(CLUBS[br.winner].name):(br.r<3?['8강','준결승','결승'][br.r]:'종료'))+'</span></h4>'+
+      (br.winner?'우승 '+esc(CLUBS[br.winner].name):(br.r<rndNames.length?rndNames[br.r]:'종료'))+'</span></h4>'+
       '<div class="alive">'+br.alive.map(function(c){return '<span class="tag">'+esc(CLUBS[c].name)+'</span>';}).join('')+'</div>'+
       '<div class="hint" style="margin-top:5px">일정: '+def.dates.map(function(d){return d.replace('-','/');}).join(' · ')+'</div></div>';
   }

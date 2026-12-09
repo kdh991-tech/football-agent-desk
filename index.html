@@ -7836,7 +7836,7 @@ function sheetPlayer(id){
   }
   var bi=agencyBreakInfo(p);
   h+='<div class="rule"></div><div class="btnrow" style="margin-top:6px"><button class="btn btn-d" data-act="breakAgConfirm" data-id="'+p.id+'">에이전시 계약 파기 ('+(bi.penalty>0?'위약금 '+won(bi.penalty):'위약금 없음')+')</button></div>'+
-    '<div class="hint" style="margin-top:4px">중도 해지 시 남은 기간에 따라 위약금과 입지 하락(-'+bi.repLoss+'pt)이 적용됩니다.</div>';
+    '<div class="hint" style="margin-top:4px">중도 해지 시 사유에 따라 신문 기사 발행, 위약금·입지 하락(-'+bi.repLoss+'pt), 30일간 스카우트 수락률 -1~5%p(중첩)가 적용됩니다.</div>';
   h+='</div>';
   return h;
 }
@@ -7885,8 +7885,8 @@ function sheetSignScout(sid){
   var s=null,i;
   for(i=0;i<G.scouts.length;i++) if(G.scouts[i].id===sid) s=G.scouts[i];
   if(!s) return '<div class="sheet">'+sheetBar('전속 계약')+'<div class="empty">명단에 없는 선수입니다.</div></div>';
-  var y=clamp(UI.agYears||2,1,6), bonus=agencyBonus(s,y);
-  var pr=clamp(0.34+(s.interest-50)/170+G.agency.rep*0.05+(s.age<=22?0.05:0)-(y-2)*0.035,0.06,0.9);
+  var y=clamp(UI.agYears||2,1,6), bonus=agencyBonus(s,y), pen=agencyScoutPenalty();
+  var pr=clamp(0.34+(s.interest-50)/170+G.agency.rep*0.05+(s.age<=22?0.05:0)-(y-2)*0.035-pen,0.04,0.9);
   var h='<div class="sheet">'+sheetBar('에이전시 전속 계약');
   h+='<div class="sheet-hd"><span class="ava" style="width:48px;height:48px;font-size:15px">'+esc(s.name.slice(0,1))+'</span>'+
     '<div style="flex:1;min-width:0"><div class="sheet-name" style="font-size:19px">'+esc(s.name)+'</div>'+
@@ -7904,7 +7904,10 @@ function sheetSignScout(sid){
   h+='<div class="kicker" style="margin:9px 0 5px">계약 기간 선택</div>';
   h+=yearsChips(y,'agyears');
   h+='<div class="kv"><span class="k">전속 계약금</span><span class="v">0원 (무료 전속 계약)</span></div>';
-  h+='<div class="kv"><span class="k">성사 가능성</span><span class="v">'+Math.round(pr*100)+'%</span></div>';
+  h+='<div class="kv"><span class="k">성사 가능성</span><span class="v">'+Math.round(pr*100)+'%'+(pen>0?' <span style="color:var(--red);font-size:11px">(계약파기 -'+Math.round(pen*100)+'%p)</span>':'')+'</span></div>';
+  if(pen>0){
+    h+='<div class="hint" style="color:var(--red);margin:2px 0 6px">⚠️ 최근 전속 계약 파기 기사 여파로 30일간 스카우트 수락률 -'+Math.round(pen*100)+'%p 중첩 적용 중입니다.</div>';
+  }
   h+='<div class="hint" style="margin-bottom:9px">계약금 없이 관심도와 에이전시 평판으로 전속 계약이 성사됩니다. 기간이 길수록 선수 동의 확률이 낮아집니다.</div>';
   h+='<button class="btn btn-p" style="width:100%" data-act="agsign" data-id="'+s.id+'">'+y+'년 전속 계약 제안</button>';
   h+='</div>';
@@ -7932,6 +7935,35 @@ function sheetAgency(pid){
   h+='<div class="kv"><span class="k">성사 가능성</span><span class="v">'+Math.round(pr*100)+'%</span></div>';
   h+='<div class="hint" style="margin-bottom:9px">재계약하면 만료일이 '+dDot(addYears(p.agUntil,y))+'로 연장되고, 대기 중인 경쟁 에이전트 접근도 정리됩니다. 거절되면 신뢰도가 떨어집니다.</div>';
   h+='<button class="btn btn-g" style="width:100%" data-act="agrenew" data-id="'+p.id+'">'+y+'년 연장 · '+won(fee)+'</button>';
+  h+='</div>';
+  return h;
+}
+function sheetBreakAgency(pid){
+  var p=findPlayer(pid); if(!p) return '';
+  var bi=agencyBreakInfo(p), curPen=agencyScoutPenalty();
+  var rKeys=['실력','태도','나이','금액','노코멘트'];
+  var sel=(UI.breakReason&&BREAK_REASONS[UI.breakReason])?UI.breakReason:'실력';
+  var rInfo=BREAK_REASONS[sel], pct=Math.round(rInfo.pct*100);
+  var h='<div class="sheet">'+sheetBar('에이전시 전속 계약 파기');
+  h+='<div class="sheet-hd"><span class="ava" style="width:48px;height:48px;font-size:15px">'+esc(p.name.slice(0,1))+'</span>'+
+    '<div style="flex:1;min-width:0"><div class="sheet-name" style="font-size:19px">'+esc(p.name)+'</div>'+
+    '<div class="sheet-meta">'+esc(pMeta(p))+'</div></div>'+
+    '<div class="ovrbig"><div class="n">'+p.ovr+'</div><div class="l">능력치</div></div></div>';
+  h+='<div class="kv"><span class="k">잔여 전속 계약</span><span class="v">'+bi.remD+'일</span></div>';
+  h+='<div class="kv"><span class="k">해지 위약금</span><span class="v" style="color:var(--red)">'+(bi.penalty>0?won(bi.penalty):'없음')+'</span></div>';
+  h+='<div class="kv"><span class="k">에이전시 입지</span><span class="v" style="color:var(--red)">-'+bi.repLoss+'pt</span></div>';
+  h+='<div class="kicker" style="margin:10px 0 6px">파기 사유 선택 (신문 기사 반영)</div>';
+  h+='<div class="chips" style="margin:0 0 8px">';
+  for(var i=0;i<rKeys.length;i++){
+    var k=rKeys[i];
+    h+='<button class="chip'+(k===sel?' on':'')+'" data-act="breakreason" data-id="'+k+'">'+k+' (-'+Math.round(BREAK_REASONS[k].pct*100)+'%p)</button>';
+  }
+  h+='</div>';
+  h+='<div class="kv"><span class="k">선택 사유</span><span class="v">'+esc(rInfo.label)+'</span></div>';
+  h+='<div class="kv"><span class="k">30일 스카우트 수락률</span><span class="v" style="color:var(--red)">-'+pct+'%p'+(curPen>0?' (기존 -'+Math.round(curPen*100)+'%p + -'+pct+'%p = -'+Math.round((curPen+rInfo.pct)*100)+'%p)':'')+'</span></div>';
+  h+='<div class="hint" style="margin:6px 0 10px">파기 시 선택한 사유로 신문 속보 기사가 발행되며, 30일간 스카우트 수락률 페널티가 누적 중첩됩니다.</div>';
+  h+='<div class="btnrow"><button class="btn btn-o" data-act="close">취소</button>'+
+    '<button class="btn btn-d" data-act="breakAgExec" data-id="'+p.id+'">'+sel+' 사유로 파기</button></div>';
   h+='</div>';
   return h;
 }

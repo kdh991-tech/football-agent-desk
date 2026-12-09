@@ -1032,6 +1032,27 @@ function nextMatchDate(){
   }
   return best;
 }
+function nextPlayerMatchInfo(){
+  var best=null, i, p, lg, st, rounds, sched, nd, list=[];
+  for(i=0;i<G.players.length;i++){
+    p=G.players[i];
+    if(!p.clubId) continue;
+    lg=leagueOfClub(p.clubId); if(!lg) continue;
+    st=G.leagues[lg]; rounds=leagueRounds(lg);
+    if(!st||st.round>=rounds) continue;
+    sched=leagueMatchDates(lg,G.date);
+    if(st.round<sched.length){
+      nd=sched[st.round].d;
+      if(nd>=G.date){
+        list.push({p:p,d:nd});
+        if(!best||nd<best) best=nd;
+      }
+    }
+  }
+  var cnt=0;
+  if(best) for(i=0;i<list.length;i++) if(list[i].d===best) cnt++;
+  return {date:best,count:cnt};
+}
 function seasonPhase(){
   var md=G.date.slice(5);
   if(md<='01-31') return '겨울 이적시장';
@@ -6773,16 +6794,12 @@ function render(){
 
 /* ---------------- desk ---------------- */
 function briefItems(){
-  var out=[], i, p, nd=nextMatchDate();
-  if(nd){
-    var mine=[], ds=matchDates(G.season);
-    for(i=0;i<G.players.length;i++){
-      p=G.players[i];
-      if(!p.clubId) continue;
-      var lg=leagueOfClub(p.clubId);
-      if(lg&&G.leagues[lg].round<leagueRounds(lg)) mine.push(p);
-    }
-    out.push({ic:'⚽',tx:'<b>다음 리그 라운드</b> '+dDot(nd)+' ('+dowK(nd)+') · 우리 선수 '+mine.length+'명 출전 예정'});
+  var out=[], i, p, pmi=nextPlayerMatchInfo();
+  if(pmi.date){
+    out.push({ic:'⚽',tx:'<b>다음 리그 라운드</b> '+dDot(pmi.date)+' ('+dowK(pmi.date)+') · 우리 선수 '+pmi.count+'명 출전 예정'});
+  } else {
+    var nd=nextMatchDate();
+    if(nd) out.push({ic:'⚽',tx:'<b>다음 전체 리그 라운드</b> '+dDot(nd)+' ('+dowK(nd)+') · 소속 출전 선수 없음'});
   }
   var kw=windowStatFor(true), ow=windowStatFor(false);
   out.push({ic:'🪟',tx:'<b>국내 이적시장</b> '+(kw.open?('개장 중 · '+dDot(kw.close)+' 마감'):('마감 · 다음 개장 '+dDot(kw.next)))+' · <b>해외</b> '+(ow.open?('개장 중 · '+dDot(ow.close)+' 마감'):('마감 · 다음 개장 '+dDot(ow.next)))});

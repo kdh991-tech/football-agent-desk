@@ -4859,6 +4859,33 @@ function releasePlayer(pid){
   toast(p.name+' 선수가 FA가 되었습니다');
   save();
 }
+function agencyBreakInfo(p){
+  var remD=Math.max(0,agencyLeft(p)), remY=remD/365;
+  var base=Math.max(1500000,Math.round(((p&&p.value)||estValue(p))*0.05/100000)*100000);
+  var penalty=remD>0?Math.max(500000,Math.round(base*Math.max(0.25,remY)/100000)*100000):0;
+  var repLoss=remD>0?Math.min(28,6+Math.round(remY*5)):3;
+  return {remD:remD,penalty:penalty,repLoss:repLoss};
+}
+function breakAgencyContract(pid){
+  var idx=-1, i, p=null;
+  for(i=0;i<G.players.length;i++) if(G.players[i].id===pid){ p=G.players[i]; idx=i; break; }
+  if(!p) return false;
+  var info=agencyBreakInfo(p);
+  if(G.agency.cash<info.penalty){
+    toast('자금이 부족합니다 (위약금 '+won(info.penalty)+')','err');
+    return false;
+  }
+  G.agency.cash-=info.penalty;
+  addRep(-info.repLoss);
+  G.players.splice(idx,1);
+  if(G.mails) for(i=0;i<G.mails.length;i++){
+    if(G.mails[i].deal&&G.mails[i].deal.playerId===pid&&!G.mails[i].deal.done) G.mails[i].deal.done=true;
+  }
+  addFeed('✂️',p.name+' 에이전시 전속 계약 파기'+(info.penalty?' (위약금 '+won(info.penalty)+' · 입지 -'+info.repLoss+'pt)':' (입지 -'+info.repLoss+'pt)'));
+  toast(p.name+' 에이전시 전속 계약이 파기되었습니다');
+  save();
+  return true;
+}
 
 /* ---------- player interactions ---------- */
 function askMinutes(pid){
@@ -7749,6 +7776,9 @@ function sheetPlayer(id){
     h+='<div class="btnrow" style="margin-top:7px"><button class="btn btn-g" data-act="pact" data-id="'+p.id+'" data-p="agency">에이전시 전속 재계약</button></div>'+
       '<div class="hint" style="margin-top:5px">전속 계약이 D-'+Math.max(0,agencyLeft(p))+'입니다. 재계약하지 않으면 만료와 함께 소속에서 제외되고, 경쟁 에이전트가 접근할 수 있습니다.</div>';
   }
+  var bi=agencyBreakInfo(p);
+  h+='<div class="rule"></div><div class="btnrow" style="margin-top:6px"><button class="btn btn-r" data-act="breakAgConfirm" data-id="'+p.id+'">에이전시 계약 파기 ('+(bi.penalty>0?'위약금 '+won(bi.penalty):'위약금 없음')+')</button></div>'+
+    '<div class="hint" style="margin-top:4px">중도 해지 시 남은 기간에 따라 위약금과 입지 하락(-'+bi.repLoss+'pt)이 적용됩니다.</div>';
   h+='</div>';
   return h;
 }
@@ -8499,10 +8529,18 @@ function handleAct(act,id){
   }
   if(act==='resetConfirm'){ openSheet({type:'confirm',title:'게임 초기화',danger:true,yesLabel:'처음부터',
       text:'저장된 에이전시 운영 기록이 모두 삭제되고 새 에이전시 설립 화면으로 이동합니다.',act2:'reset'}); return; }
+  if(act==='breakAgConfirm'){
+    var bp=findPlayer(id); if(!bp) return;
+    var bi=agencyBreakInfo(bp);
+    openSheet({type:'confirm',title:'에이전시 전속 계약 파기',danger:true,yesLabel:'계약 파기',id:id,act2:'breakag',
+      text:bp.name+' 선수와의 전속 계약을 중도 파기합니다. (잔여 '+bi.remD+'일 · 위약금 '+(bi.penalty>0?won(bi.penalty):'없음')+' · 입지 -'+bi.repLoss+'pt)'});
+    return;
+  }
 }
 function confirmYes(){
   var s=UI.sheet; if(!s) return;
   if(s.act2==='release'){ releasePlayer(s.id); closeSheet(); render(); }
+  else if(s.act2==='breakag'){ if(breakAgencyContract(s.id)){ closeSheet(); render(); } }
   else if(s.act2==='reset'){ newGame(); UI.tab='desk'; openSheet({type:'agency_setup'}); render(); }
   else if(s.act2==='branchclose'){ closeBranch(s.id); closeSheet(); render(); }
   else if(s.act2==='clearmail'){ clearInbox('all'); UI.mailBox='inbox'; closeSheet(); render(); }

@@ -956,20 +956,71 @@ function addFeed(ic,text){
 }
 
 /* ---------- calendar ---------- */
-function matchDates(year){
-  var out=[], d=nextSat(year+'-02-14'), end=year+'-12-19', guard=0;
+function springMatchDates(year){
+  var out=[], d=nextSat(year+'-02-14'), end=year+'-12-06', guard=0;
   while(d<=end && guard++<60){
-    var md=d.slice(5);
-    if(!(md>='07-08'&&md<='08-10')) out.push(d);
+    out.push(d);
     d=addDays(d,7);
   }
   return out;
 }
+function autumnSeasonYear(dateStr){
+  var ds=dateStr||(G?G.date:'2026-01-01');
+  var yr=+ds.slice(0,4), mm=+ds.slice(5,7);
+  return mm>=7?yr:(yr-1);
+}
+function autumnMatchDates(startYear){
+  var sats=[], d=nextSat(startYear+'-08-15'), end=(startYear+1)+'-05-24', guard=0;
+  while(d<=end && guard++<60){
+    var md=d.slice(5);
+    if(!(md>='12-22'||md<='01-06')) sats.push(d);
+    d=addDays(d,7);
+  }
+  var mids=[
+    startYear+'-09-16', startYear+'-10-21', startYear+'-11-18', startYear+'-12-02',
+    (startYear+1)+'-01-20', (startYear+1)+'-02-17', (startYear+1)+'-03-17', (startYear+1)+'-04-14'
+  ];
+  var all=sats.concat(mids).sort();
+  return {sats:sats, all:all, mids:mids};
+}
+function leagueMatchDates(lgId,dateStr){
+  var rounds=leagueRounds(lgId);
+  var isAut=isAutumnLeague(lgId);
+  var pool, midSet={};
+  if(isAut){
+    var aut=autumnMatchDates(autumnSeasonYear(dateStr));
+    var mi; for(mi=0;mi<aut.mids.length;mi++) midSet[aut.mids[mi]]=1;
+    pool=(rounds<=aut.sats.length)?aut.sats:aut.all;
+  } else {
+    pool=springMatchDates(+(dateStr||G.date).slice(0,4));
+  }
+  var out=[], i;
+  if(rounds>=pool.length){
+    for(i=0;i<pool.length;i++) out.push({d:pool[i],mid:!!midSet[pool[i]]});
+    return out;
+  }
+  for(i=0;i<rounds;i++){
+    var idx=Math.floor(i*pool.length/rounds);
+    if(idx>=pool.length) idx=pool.length-1;
+    var dt=pool[idx];
+    out.push({d:dt,mid:!!midSet[dt]});
+  }
+  return out;
+}
+function matchDates(year){ return springMatchDates(year); }
 function nextMatchDate(){
-  var ds=matchDates(G.season);
-  while(G.cal.played<ds.length && ds[G.cal.played]<G.date) G.cal.played++;
-  if(G.cal.played<ds.length) return ds[G.cal.played];
-  return null;
+  var best=null, k, st, rounds, sched, nd;
+  for(k in G.leagues){
+    if(!has(G.leagues,k)) continue;
+    st=G.leagues[k]; rounds=leagueRounds(k);
+    if(!st||st.round>=rounds) continue;
+    sched=leagueMatchDates(k,G.date);
+    if(st.round<sched.length){
+      nd=sched[st.round].d;
+      if(nd>=G.date && (!best||nd<best)) best=nd;
+    }
+  }
+  return best;
 }
 function seasonPhase(){
   var md=G.date.slice(5);
@@ -1336,6 +1387,7 @@ function newGame(startYear,agName,setupDone,ownerArg){
   G=g;
   G.players=[];
   setupCups(); setupContinental(true); genScouts(14);
+  catchUpAutumnLeagues(G,false);
   publish('feature',{topic:'open'});
   pushMail({from:'스카우트 팀',role:'에이전시 인턴',ic:'📋',
     subject:'개막 준비 완료 — 첫 영업을 시작하세요',
@@ -1557,6 +1609,7 @@ function loadGame(){
       if(!dataOk(d)){ d.members=d.members||{}; }
       normalizeSave(d);
       if(migrateWorld(d)) d.__mig=1;
+      if(catchUpAutumnLeagues(d,true)) d.__mig=1;
       if(ki===1) d.__mig=1;
       return d;
     }catch(e){ if(typeof console!=='undefined')console.warn('load failed',keys[ki],e); }
@@ -1820,9 +1873,10 @@ function advanceDays(n){
 }
 function isAutumnLeague(lgId){
   var lg=LEAGUES[lgId]; if(!lg) return false;
+  if(isSchoolLeague(lgId)) return false;
   if(['irl1','irl2','nor1','swe1','fin1','isl1'].indexOf(lgId)>=0) return false;
   if(lg.conf==='EUR'||lg.conf==='JPN') return true;
-  return ['ksa1','ksa2','uae1','qat1','irn1','aus1','nzl1','tha1','tha2','tha3','mys1','mys2','hkg1','idn1','ind1','mex1','eg1','za1','mar1','tun1','nga1','mw1'].indexOf(lgId)>=0;
+  return ['ksa1','ksa2','uae1','qat1','irn1','aus1','nzl1','tha1','tha2','tha3','idn1','vie1','vie2','mys1','mys2','hkg1','ind1','mex1','eg1','za1','mar1','tun1','nga1','mw1'].indexOf(lgId)>=0;
 }
 function isAutumnClub(cid){
   if(!cid||!CLUBS[cid]) return false;
@@ -1975,34 +2029,33 @@ function advanceOne(){
   LAST_MATCH=false;
   if(md==='01-01') newSeason();
   dailyEvents();
-  if(md==='05-26'){ publishEuroSeasonEnd(); resolvePlayoffs(true); }
+  if(md==='05-26') endAutumnSeason();
   if(md==='06-30') expireClubContracts(true);
+  if(md==='07-01') newAutumnSeason();
   if(md==='12-31'){ expireClubContracts(false); endSeason(); }
 }
 function advanceToNextMatch(){
   var guard=0, hasClub=false, i, prevM=G.mails.length;
-  var winOpen=typeof anyWindowOpen==='function'?anyWindowOpen():false;
-  var maxDays=winOpen?7:14;
   for(i=0;i<G.players.length;i++){
     if(G.players[i].clubId&&CLUBS[G.players[i].clubId]){ hasClub=true; break; }
   }
-  while(guard++<maxDays){
+  while(guard++<120){
     var mBefore=G.tick.matches.length;
     advanceOne();
     if(G.tick.matches.length>mBefore) break;
     if(LAST_MATCH&&!hasClub) break;
     var md=G.date.slice(5);
-    if(md==='01-01'||md==='06-20'||md==='01-28'||md==='01-31'||md==='03-28'||md==='03-31'||md==='08-17'||md==='08-20') break;
+    if(md==='01-01'||md==='06-20') break;
     if(G.mails.length>prevM){
       var hasActionMail=false, mi;
       for(mi=prevM;mi<G.mails.length;mi++){
         var mk=G.mails[mi]&&G.mails[mi].kind;
-        if(mk==='deal'||mk==='offer'||mk==='proposal'||mk==='fa_offer'||mk==='test'||mk==='rival'||mk==='bosman'||mk==='contract'||mk==='release'||mk==='retire_warn'){ hasActionMail=true; break; }
+        if(mk==='offer'||mk==='proposal'||mk==='fa_offer'||mk==='test'||mk==='rival'||mk==='bosman'||mk==='contract'){ hasActionMail=true; break; }
       }
       if(hasActionMail) break;
       prevM=G.mails.length;
     }
-    if(G.tick.events.length>0 && /계약 만료|이적 확정|보스만 합류|방출|조건 도착/.test(G.tick.events.join(' '))) break;
+    if(G.tick.events.length>0 && /계약 만료|이적 확정|보스만 합류|방출/.test(G.tick.events.join(' '))) break;
   }
   save();
 }
@@ -2035,14 +2088,8 @@ function dailyEvents(){
   if(md==='06-20'||md==='01-01') addFeed('🪟',(md==='06-20'?'여름':'겨울')+' 이적시장 개장');
   if(md==='07-01'){ contractWarn(); summerFAWave(); }
   if(md==='12-20'&&!G.winter) setupWinter();
-  // league match day (distributed across Wed(-3), Fri(-1), Sat(0), Sun(+1))
-  var ds=matchDates(G.season);
-  while(G.cal.played<ds.length && addDays(ds[G.cal.played],1)<G.date) G.cal.played++;
-  var offs=[-3,-1,0,1], oi;
-  for(oi=0;oi<offs.length;oi++){
-    var off=offs[oi], sat=addDays(G.date,-off), wIdx=ds.indexOf(sat);
-    if(wIdx>=0) simMatchDaySlot(wIdx,off);
-  }
+  // league match day (each league follows its own spring or autumn calendar)
+  simLeagueDay();
   checkCups();
   checkContinental();
   checkWinter();
@@ -2212,6 +2259,111 @@ function matchSlotOffset(lgId,round,home,away){
   if(round%6===3 && leagueRounds(lgId)>=26 && (h%3===0)) return -3;
   var arr=[-1,0,0,1,1];
   return arr[h%arr.length];
+}
+function simLeagueDay(){
+  var res={},k,lg,st,rounds,sched,slot,pairs,i,home,away,r,anyPlayed=false;
+  LAST_MATCH=true;
+  var mStart=G.tick.matches.length;
+  for(k in G.leagues){
+    if(!has(G.leagues,k)) continue;
+    lg=LEAGUES[k]; st=G.leagues[k];
+    rounds=leagueRounds(k);
+    if(!st||st.round>=rounds) continue;
+    sched=leagueMatchDates(k,G.date);
+    slot=sched[st.round];
+    if(!slot) continue;
+    if(slot.mid){
+      if(G.date!==slot.d) continue;
+      pairs=roundPairs(st.order,st.round);
+      for(i=0;i<pairs.length;i++){
+        home=pairs[i][0]; away=pairs[i][1];
+        anyPlayed=true;
+        r=playMatch(home,away,false);
+        recResult(res,home,r[0],r[1],away,true,lg.name);
+        recResult(res,away,r[1],r[0],home,false,lg.name);
+        var th=st.table[home], ta=st.table[away];
+        if(th&&ta){
+          th[0]++; ta[0]++; th[4]+=r[0]; th[5]+=r[1]; ta[4]+=r[1]; ta[5]+=r[0];
+          if(r[0]>r[1]){th[1]++;ta[3]++;}
+          else if(r[0]<r[1]){ta[1]++;th[3]++;}
+          else {th[2]++;ta[2]++;}
+        }
+      }
+      st.round++;
+    } else {
+      var offs=[-3,-1,0,1], oi, matchedOff=null;
+      for(oi=0;oi<offs.length;oi++){
+        if(G.date===addDays(slot.d,offs[oi])){ matchedOff=offs[oi]; break; }
+      }
+      if(matchedOff===null) continue;
+      pairs=roundPairs(st.order,st.round);
+      for(i=0;i<pairs.length;i++){
+        home=pairs[i][0]; away=pairs[i][1];
+        if(matchSlotOffset(k,st.round,home,away)!==matchedOff) continue;
+        anyPlayed=true;
+        r=playMatch(home,away,false);
+        recResult(res,home,r[0],r[1],away,true,lg.name);
+        recResult(res,away,r[1],r[0],home,false,lg.name);
+        var th2=st.table[home], ta2=st.table[away];
+        if(th2&&ta2){
+          th2[0]++; ta2[0]++; th2[4]+=r[0]; th2[5]+=r[1]; ta2[4]+=r[1]; ta2[5]+=r[0];
+          if(r[0]>r[1]){th2[1]++;ta2[3]++;}
+          else if(r[0]<r[1]){ta2[1]++;th2[3]++;}
+          else {th2[2]++;ta2[2]++;}
+        }
+      }
+      if(matchedOff===1) st.round++;
+    }
+  }
+  if(anyPlayed){
+    G.cal.played=(G.cal.played||0)+1;
+    checkLeagueRaceNews();
+    weeklyMisc();
+    simPlayerMatches(res);
+  }
+  if(G.tick.matches.length>mStart) roundup(mStart);
+}
+function catchUpAutumnLeagues(g,skipPlayerStats){
+  if(!g||!g.leagues||!g.date) return false;
+  var prevG=G, changed=false, k, st, rounds, sched, targetR, pairs, i, home, away, r, th, ta;
+  G=g;
+  G.__catchUp=1;
+  try{
+    for(k in g.leagues){
+      if(!has(g.leagues,k)||!isAutumnLeague(k)) continue;
+      st=g.leagues[k]; rounds=leagueRounds(k);
+      if(!st||st.round>=rounds) continue;
+      sched=leagueMatchDates(k,g.date);
+      targetR=0;
+      for(i=0;i<sched.length;i++){
+        if(addDays(sched[i].d,1)<g.date) targetR=i+1;
+        else break;
+      }
+      if(targetR>rounds) targetR=rounds;
+      if(targetR-st.round>=2 || (st.round===0 && targetR>=1)){
+        while(st.round<targetR){
+          pairs=roundPairs(st.order,st.round);
+          for(i=0;i<pairs.length;i++){
+            home=pairs[i][0]; away=pairs[i][1];
+            r=playMatch(home,away,false);
+            th=st.table[home]; ta=st.table[away];
+            if(th&&ta){
+              th[0]++; ta[0]++; th[4]+=r[0]; th[5]+=r[1]; ta[4]+=r[1]; ta[5]+=r[0];
+              if(r[0]>r[1]){th[1]++;ta[3]++;}
+              else if(r[0]<r[1]){ta[1]++;th[3]++;}
+              else {th[2]++;ta[2]++;}
+            }
+          }
+          st.round++;
+          changed=true;
+        }
+      }
+    }
+  } finally {
+    delete G.__catchUp;
+    G=prevG;
+  }
+  return changed;
 }
 function simMatchDaySlot(wIdx,off){
   var res={},k,lg,st,rounds,pairs,i,home,away,r,anyPlayed=false;
@@ -2880,13 +3032,118 @@ function resolvePlayoffs(isAutumn){
   }
   if(lines.length) publish('playoff',{autumn:!!isAutumn,lines:lines});
 }
-function endSeason(){
-  var i,lgId,champ,lines=[],k;
-  var headlineLeagues=['kr1','jp1','usa1','bra1','arg1'];
+function endAutumnSeason(){
+  var i,lgId,champ,autYr=autumnSeasonYear(G.date),autLabel=autYr+'-'+String(autYr+1).slice(-2);
   if(!G.prevTables) G.prevTables={};
   var snap={};
   for(i=0;i<LEAGUE_ORDER.length;i++){
     lgId=LEAGUE_ORDER[i];
+    if(!isAutumnLeague(lgId)) continue;
+    champ=standings(lgId)[0];
+    G.finalTables[lgId]=standings(lgId);
+    if(G.leagues[lgId]&&G.leagues[lgId].table){
+      var tblCopy={}, cidK;
+      for(cidK in G.leagues[lgId].table){ if(has(G.leagues[lgId].table,cidK)) tblCopy[cidK]=G.leagues[lgId].table[cidK].slice(); }
+      snap[lgId]={ids:G.finalTables[lgId].slice(),tbl:tblCopy};
+    }
+    if(playersAt(champ).length && !(G.leagues[lgId]&&G.leagues[lgId]._champRecorded)){
+      if(G.leagues[lgId]) G.leagues[lgId]._champRecorded=true;
+      addRep(10,'리그 우승'); addClubTrust(champ,6);
+      var lps=playersAt(champ);
+      for(var li=0;li<lps.length;li++) histAwardPush(lps[li],'🏆 '+autLabel+' '+LEAGUES[lgId].name+' 우승');
+    }
+  }
+  G.prevTables['aut_'+autYr]=snap;
+  publishEuroSeasonEnd();
+  resolvePlayoffs(true);
+  var top=null, topAst=null;
+  for(i=0;i<G.players.length;i++){
+    var p=G.players[i];
+    if(!p.clubId||!isAutumnClub(p.clubId)) continue;
+    var avg=p.s.rn?p.s.rsum/p.s.rn:0;
+    var lgR=(CLUBS[p.clubId]&&LEAGUES[CLUBS[p.clubId].league])?leagueRounds(CLUBS[p.clubId].league):38;
+    var minMvp=Math.max(8,Math.floor(lgR*0.5));
+    var minGk=Math.max(8,Math.floor(lgR*0.52));
+    var minBest=Math.max(10,Math.floor(lgR*0.58));
+    var minGoal=Math.max(7,Math.floor(lgR*0.35));
+    var minAst=Math.max(5,Math.floor(lgR*0.22));
+    if(p.s.goal>=minGoal&&(!top||p.s.goal>top.s.goal)){ top=p; }
+    if(p.s.ast>=minAst&&(!topAst||p.s.ast>topAst.s.ast)){ topAst=p; }
+    var mvpProb=(p.ovr-CLUBS[p.clubId].str>=6&&avg>=7.7)?0.88:0.5;
+    var awLg=(p.clubId&&CLUBS[p.clubId]&&LEAGUES[CLUBS[p.clubId].league])?LEAGUES[CLUBS[p.clubId].league].name:'리그';
+    if(avg>=7.5&&p.s.app>=minMvp&&chance(mvpProb)){ publish('award',{playerId:p.id,kind:'리그 MVP'}); histAwardPush(p,'⭐ '+autLabel+' '+awLg+' MVP'); boostSeasonOvr(p,1,'리그 MVP'); }
+    else if(p.pos==='GK'&&avg>=7.0&&p.s.app>=minGk&&chance(0.45)){ publish('award',{playerId:p.id,kind:'최우수 GK'}); histAwardPush(p,'🧤 '+autLabel+' '+awLg+' 최우수 GK'); boostSeasonOvr(p,1,'최우수 GK'); }
+    else if(p.age<=22&&avg>=7.0&&p.s.app>=minMvp&&chance(0.45)){ publish('award',{playerId:p.id,kind:'영플레이어상'}); histAwardPush(p,'🌟 '+autLabel+' '+awLg+' 영플레이어상'); boostSeasonOvr(p,1,'영플레이어상'); }
+    else if(avg>=7.15&&p.s.app>=minBest&&chance(0.4)){ publish('award',{playerId:p.id,kind:'베스트 XI'}); histAwardPush(p,'🏅 '+autLabel+' '+awLg+' 베스트 XI'); boostSeasonOvr(p,1,'베스트 XI'); }
+  }
+  if(top){ var topLg=LEAGUES[CLUBS[top.clubId].league].name; publish('award',{playerId:top.id,kind:'득점왕'}); histAwardPush(top,'🥇 '+autLabel+' '+topLg+' 득점왕'); boostSeasonOvr(top,1,'득점왕'); }
+  if(topAst){ var astLg=LEAGUES[CLUBS[topAst.clubId].league].name; publish('award',{playerId:topAst.id,kind:'도움왕'}); histAwardPush(topAst,'🥇 '+autLabel+' '+astLg+' 도움왕'); boostSeasonOvr(topAst,1,'도움왕'); }
+  G.rolloverAutumn=promRelPlanFor(true);
+  var champSet={}, promoSet={};
+  for(var fk in G.finalTables){ if(has(G.finalTables,fk)&&isAutumnLeague(fk)&&G.finalTables[fk].length) champSet[G.finalTables[fk][0]]=1; }
+  for(i=0;i<G.rolloverAutumn.length;i++){
+    var mv=G.rolloverAutumn[i], fL=LEAGUES[mv.from], tL=LEAGUES[mv.to];
+    if(fL&&tL&&tL.tier<fL.tier) promoSet[mv.club]=1;
+  }
+  for(i=0;i<G.players.length;i++){
+    var cp=G.players[i];
+    if(!cp.clubId||!isAutumnClub(cp.clubId)||cp.s.app<5) continue;
+    var cpLg=G.leagues[CLUBS[cp.clubId].league];
+    var hadEarlyBoost=!!(cpLg&&cpLg._champRecorded&&champSet[cp.clubId]);
+    if(hadEarlyBoost){
+      if(promoSet[cp.clubId]) boostSeasonOvr(cp,1,'승격 확정');
+    } else {
+      if(champSet[cp.clubId]&&promoSet[cp.clubId]) boostSeasonOvr(cp,2,'리그 우승·승격');
+      else if(champSet[cp.clubId]) boostSeasonOvr(cp,1,'리그 우승');
+      else if(promoSet[cp.clubId]) boostSeasonOvr(cp,1,'승격 확정');
+    }
+  }
+  addFeed('🗓',autLabel+' 추춘제 시즌 종료 — 승강제 확정');
+}
+function newAutumnSeason(){
+  var yr=+G.date.slice(0,4), prevAutYr=yr-1, i, p, k;
+  if(G.rolloverAutumn){
+    for(i=0;i<G.rolloverAutumn.length;i++){
+      var mv=G.rolloverAutumn[i];
+      moveClub(mv.club,mv.to);
+      if(LEAGUES[mv.to]&&LEAGUES[mv.from]&&LEAGUES[mv.to].tier!==LEAGUES[mv.from].tier){
+        var pps=playersAt(mv.club), isUp=LEAGUES[mv.to].tier<LEAGUES[mv.from].tier;
+        var tag=(isUp?'⬆️ ':'⬇️ ')+prevAutYr+'-'+String(yr).slice(-2)+' '+LEAGUES[mv.to].name+(isUp?' 승격':' 강등');
+        for(var ppi=0;ppi<pps.length;ppi++){
+          var rp=pps[ppi];
+          histAwardPush(rp,tag);
+          histClose(rp,isUp?'승격':'강등',yr);
+          rp.s={app:0,start:0,sub:0,goal:0,ast:0,rsum:0,rn:0,min:0,mom:0};
+          histPush(rp,mv.club,'현 소속');
+        }
+      }
+    }
+    G.rolloverAutumn=null;
+  }
+  for(k in G.leagues){
+    if(!has(G.leagues,k)||!isAutumnLeague(k)) continue;
+    var ids=G.members[k];
+    G.leagues[k]={round:0,order:shuffle(ids.slice()),table:{}};
+    for(i=0;i<ids.length;i++) G.leagues[k].table[ids[i]]=[0,0,0,0,0,0];
+  }
+  for(i=0;i<G.players.length;i++){
+    p=G.players[i];
+    if(!p.clubId||!isAutumnClub(p.clubId)) continue;
+    if(p.history&&p.history.length) histBank(p.history[p.history.length-1],p);
+    p.s={app:0,start:0,sub:0,goal:0,ast:0,min:0,rsum:0,rn:0,mom:0};
+    p.recent=[]; p.bench=0; p.asked=0; p.noRenew=false;
+  }
+  addFeed('🍂',yr+'-'+String(yr+1).slice(-2)+' 추춘제 시즌 개막 준비 — 승격·강등 반영 완료');
+  G.tick.events.push(yr+'-'+String(yr+1).slice(-2)+' 추춘제 시즌 개막');
+}
+function endSeason(){
+  var i,lgId,champ,lines=[],k;
+  var headlineLeagues=['kr1','usa1','bra1','arg1'];
+  if(!G.prevTables) G.prevTables={};
+  var snap={};
+  for(i=0;i<LEAGUE_ORDER.length;i++){
+    lgId=LEAGUE_ORDER[i];
+    if(isAutumnLeague(lgId)) continue;
     champ=standings(lgId)[0];
     G.finalTables[lgId]=standings(lgId);
     if(G.leagues[lgId]&&G.leagues[lgId].table){
@@ -2904,15 +3161,14 @@ function endSeason(){
   }
   G.prevTables[G.season]=snap;
   var ptKeys=Object.keys(G.prevTables).sort();
-  while(ptKeys.length>5){ delete G.prevTables[ptKeys.shift()]; }
+  while(ptKeys.length>10){ delete G.prevTables[ptKeys.shift()]; }
   resolvePlayoffs(false);
-  G.trophies.push({year:G.season,comp:'리그',club:G.finalTables.kr1[0]});
+  G.trophies.push({year:G.season,comp:'리그',club:G.finalTables.kr1?G.finalTables.kr1[0]:standings('kr1')[0]});
   publish('season',{final:true,lines:lines});
-  // our players' awards (프로 + 대학·고교 포함)
   var top=null, topAst=null;
   for(i=0;i<G.players.length;i++){
     var p=G.players[i];
-    if(!p.clubId) continue;
+    if(!p.clubId||isAutumnClub(p.clubId)) continue;
     var avg=p.s.rn?p.s.rsum/p.s.rn:0;
     var lgR=(CLUBS[p.clubId]&&LEAGUES[CLUBS[p.clubId].league])?leagueRounds(CLUBS[p.clubId].league):34;
     var minMvp=Math.max(8,Math.floor(lgR*0.5));
@@ -2931,18 +3187,16 @@ function endSeason(){
   }
   if(top){ var topLg=(top.clubId&&CLUBS[top.clubId]&&LEAGUES[CLUBS[top.clubId].league])?LEAGUES[CLUBS[top.clubId].league].name:'리그'; publish('award',{playerId:top.id,kind:'득점왕'}); histAwardPush(top,'🥇 '+G.season+' '+topLg+' 득점왕'); boostSeasonOvr(top,1,'득점왕'); }
   if(topAst){ var astLg=(topAst.clubId&&CLUBS[topAst.clubId]&&LEAGUES[CLUBS[topAst.clubId].league])?LEAGUES[CLUBS[topAst.clubId].league].name:'리그'; publish('award',{playerId:topAst.id,kind:'도움왕'}); histAwardPush(topAst,'🥇 '+G.season+' '+astLg+' 도움왕'); boostSeasonOvr(topAst,1,'도움왕'); }
-  // store promotion plan
-  G.rollover=promRelPlan();
-  // 우승·승격 팀 소속 선수 OVR 전체 상승 (조기 우승 시 이미 오른 선수는 승격분만 반영)
+  G.rollover=promRelPlanFor(false);
   var champSet={}, promoSet={};
-  for(var fk in G.finalTables){ if(has(G.finalTables,fk)&&G.finalTables[fk].length) champSet[G.finalTables[fk][0]]=1; }
+  for(var fk in G.finalTables){ if(has(G.finalTables,fk)&&!isAutumnLeague(fk)&&G.finalTables[fk].length) champSet[G.finalTables[fk][0]]=1; }
   for(i=0;i<G.rollover.length;i++){
     var mv=G.rollover[i], fL=LEAGUES[mv.from], tL=LEAGUES[mv.to];
     if(fL&&tL&&tL.tier<fL.tier) promoSet[mv.club]=1;
   }
   for(i=0;i<G.players.length;i++){
     var cp=G.players[i];
-    if(!cp.clubId||cp.s.app<5) continue;
+    if(!cp.clubId||isAutumnClub(cp.clubId)||cp.s.app<5) continue;
     var cpLg=(CLUBS[cp.clubId]&&G.leagues[CLUBS[cp.clubId].league])?G.leagues[CLUBS[cp.clubId].league]:null;
     var hadEarlyBoost=!!(cpLg&&cpLg._champRecorded&&champSet[cp.clubId]);
     if(hadEarlyBoost){
@@ -2955,15 +3209,14 @@ function endSeason(){
   }
   for(i=0;i<G.players.length;i++){
     var q=G.players[i];
-    if(q.until<=G.season&&chance(0.35)&&q.clubId){
-      // club decides not to renew some players
+    if(q.until<=G.season&&chance(0.35)&&q.clubId&&!isAutumnClub(q.clubId)){
       if(q.ovr<CLUBS[q.clubId].str-2){
         addFeed('📄',q.name+' — 구단 재계약 불가 통보');
         q.noRenew=true;
       }
     }
   }
-  addFeed('🗓',G.season+' 시즌 종료 — 승강제 확정');
+  addFeed('🗓',G.season+' 춘추제 시즌 종료 — 승강제 확정');
 }
 function canPromoteTo(cid,targetLgId){
   var c=CLUBS[cid]; if(!c) return false;
@@ -2978,10 +3231,11 @@ function canPromoteTo(cid,targetLgId){
   }
   return true;
 }
-function promRelPlan(){
+function promRelPlanFor(autumnMode){
   var i,j,moves=[],seenMove={},lg,downs,tbl,picked,targets;
   for(i=0;i<LEAGUE_DEF.length;i++){
     lg=LEAGUE_DEF[i];
+    if(autumnMode!==undefined && isAutumnLeague(lg.id)!==!!autumnMode) continue;
     if(!G.finalTables[lg.id]) continue;
     if(lg.down>0&&lg.downTo.length){
       downs=G.finalTables[lg.id].slice(-lg.down);
@@ -3003,6 +3257,7 @@ function promRelPlan(){
     for(var pk in G.playoffs){
       if(!has(G.playoffs,pk)) continue;
       var po=G.playoffs[pk];
+      if(autumnMode!==undefined && isAutumnLeague(po.upper)!==!!autumnMode) continue;
       for(j=0;j<(po.promoted||[]).length;j++){
         var pc=po.promoted[j];
         if(!seenMove[pc]){ seenMove[pc]=1; moves.push({club:pc,from:po.lower,to:po.upper}); }
@@ -3015,13 +3270,15 @@ function promRelPlan(){
   }
   return moves;
 }
+function promRelPlan(){ return promRelPlanFor(undefined); }
 function newSeason(){
   var yr=+G.date.slice(0,4), i, p, c, k;
   G.season=yr; G.cal.played=0; G.winter=null;
-  // apply promotions
+  // apply promotions (춘추제만)
   if(G.rollover){
     for(i=0;i<G.rollover.length;i++){
       var mv=G.rollover[i];
+      if(isAutumnLeague(mv.from)) continue;
       moveClub(mv.club,mv.to);
       if(LEAGUES[mv.to]&&LEAGUES[mv.from]&&LEAGUES[mv.to].tier!==LEAGUES[mv.from].tier){
         var pps=playersAt(mv.club), isUp=LEAGUES[mv.to].tier<LEAGUES[mv.from].tier;
@@ -3037,8 +3294,8 @@ function newSeason(){
     }
     G.rollover=null;
   }
-  // reset league states
-  for(k in G.leagues){ if(!has(G.leagues,k)) continue;
+  // reset league states (춘추제만 초기화 — 추춘제는 07-01에 초기화)
+  for(k in G.leagues){ if(!has(G.leagues,k)||isAutumnLeague(k)) continue;
     var ids=G.members[k];
     G.leagues[k]={round:0,order:shuffle(ids.slice()),table:{}};
     for(i=0;i<ids.length;i++) G.leagues[k].table[ids[i]]=[0,0,0,0,0,0];
@@ -3046,8 +3303,8 @@ function newSeason(){
   // players: age, aging, contract expiry
   for(i=0;i<G.players.length;i++){
     p=G.players[i];
-    /* 시즌 마감 — 현재 구간에 이번 시즌 기록을 누적 */
-    if(p.history&&p.history.length) histBank(p.history[p.history.length-1],p);
+    var isAutP=isAutumnClub(p.clubId);
+    if(!isAutP && p.history&&p.history.length) histBank(p.history[p.history.length-1],p);
     p.age++;
     var isGK=(p.pos==='GK'), hardAge=isGK?40:38, softAge=isGK?36:34;
     if(p.retiring||p.age>=hardAge){
@@ -3065,8 +3322,10 @@ function newSeason(){
       publish('retire',{retired:retSnap});
       continue;
     }
-    p.s={app:0,start:0,sub:0,goal:0,ast:0,min:0,rsum:0,rn:0,mom:0};
-    p.recent=[]; p.bench=0; p.asked=0; p.noRenew=false;
+    if(!isAutP){
+      p.s={app:0,start:0,sub:0,goal:0,ast:0,min:0,rsum:0,rn:0,mom:0};
+      p.recent=[]; p.bench=0; p.asked=0; p.noRenew=false;
+    }
     if(p.age<=22&&p.ovr<p.pot) p.ovr=Math.min(p.pot,p.ovr+ri(0,2));
     else if(p.age>=31&&chance(0.65)) p.ovr=Math.max(40,p.ovr-ri(0,2));
     if(!p.retiring&&p.age>=softAge&&chance(p.age>=softAge+2?0.55:0.28)){

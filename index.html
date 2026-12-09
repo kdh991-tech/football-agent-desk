@@ -1249,6 +1249,7 @@ var PAST_CHAMPS={
   ita1:{2018:'ita1_03',2019:'ita1_03',2020:'ita1_03',2021:'ita1_01',2022:'ita1_02',2023:'ita1_04',2024:'ita1_01',2025:'ita1_04'},
   fra1:{2018:'fra1_01',2019:'fra1_01',2020:'fra1_01',2021:'fra1_05',2022:'fra1_01',2023:'fra1_01',2024:'fra1_01',2025:'fra1_01'},
   ned1:{2018:'ned1_01',2019:'ned1_02',2020:'_none',2021:'ned1_02',2022:'ned1_02',2023:'ned1_03',2024:'ned1_01',2025:'ned1_01'},
+  por1:{2018:'por1_03',2019:'por1_02',2020:'por1_03',2021:'por1_01',2022:'por1_03',2023:'por1_02',2024:'por1_01',2025:'por1_01'},
   jp1:{2018:'jp1_03',2019:'jp1_05',2020:'jp1_03',2021:'jp1_03',2022:'jp1_05',2023:'jp1_01',2024:'jp1_01',2025:'jp1_02'},
   ksa1:{2018:'ksa1_01',2019:'ksa1_02',2020:'ksa1_01',2021:'ksa1_01',2022:'ksa1_01',2023:'ksa1_03',2024:'ksa1_01',2025:'ksa1_03'},
   usa1:{2018:'usa1_08',2019:'usa1_04',2020:'usa1_05',2021:'usa1_10',2022:'usa1_02',2023:'usa1_05',2024:'usa1_03',2025:'usa1_01'},
@@ -2957,7 +2958,7 @@ function refreshContract(p){
 
 /* ---------- season end / new season ---------- */
 function publishEuroSeasonEnd(){
-  var euroLeagues=['eng1','esp1','ita1','ger1','fra1','ned1','sco1','aut1','ksa1','za1','eg1'];
+  var euroLeagues=['eng1','esp1','ita1','ger1','fra1','ned1','por1','sco1','aut1','ksa1','za1','eg1'];
   var i,lgId,champ,lines=[];
   for(i=0;i<euroLeagues.length;i++){
     lgId=euroLeagues[i];
@@ -5181,7 +5182,7 @@ function proactiveOffers(){
         var isKrLower=(curLg==='kr2'||curLg==='kr3'||curLg==='kr4');
         var isKr=(curLg==='kr1'||curLg==='kr2'||curLg==='kr3'||curLg==='kr4');
         var isSea=(['tha1','vie1','vie2','mys1','mys2','idn1','sgp1'].indexOf(curLg)>=0);
-        var EUR_MID=['ned1','ned2','sui1','sui2','den1','aut1','cze1','sco1'];
+        var EUR_MID=['ned1','ned2','por1','por2','sui1','sui2','den1','aut1','cze1','sco1'];
         var superHot=(avg>=7.45||pts>=8);
         var pool=[], cid2, c2, w;
         for(cid2 in CLUBS){

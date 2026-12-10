@@ -7059,7 +7059,7 @@ function playerRow(p){
         (remLine?'<br>'+esc(remLine):'')+
         (clubTerm?'<br>'+esc(clubTerm):'')+(p.agUntil?'<br>에이전시 전속 ~'+dDot(p.agUntil):'')+'</span>'+
     '</span>'+
-    '<span class="prow-r" style="flex-shrink:0">'+statusTag(p.status)+agencyTag(p)+'<span class="prow-stat">'+(p.s.rn?avgRating(p):'–')+'<span>평점</span></span></span>'+
+    '<span class="prow-r" style="flex-shrink:0">'+statusTag(p.status)+agencyTag(p)+'<span class="prow-stat" style="color:var(--field)">'+p.ovr+'<span>OVR</span></span><span class="prow-stat">'+(p.s.rn?avgRating(p):'–')+'<span>평점</span></span></span>'+
   '</button>';
 }
 function viewRoster(){

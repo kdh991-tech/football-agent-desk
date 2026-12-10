@@ -2788,9 +2788,8 @@ function simPlayerMatch(p,r){
   var c=CLUBS[p.clubId];
   if(!c) return;
   if(p.injury>0){
-    var injHome=(r.home===p.clubId), injOpp=CLUBS[injHome?r.away:r.home];
-    G.tick.matches.push({id:p.id,name:p.name,club:c.name,clubId:c.id,opp:injOpp?injOpp.name:'',comp:r.comp||'리그',
-      hg:r.hg,ag:r.ag,home:injHome,min:0,start:false,g:0,a:0,rat:0,mom:false,injured:p.injury});
+    G.tick.matches.push({playerId:p.id,name:p.name,pos:p.pos,club:p.clubId,opp:r.opp,comp:r.comp||'리그',
+      gf:r.gf,ga:r.ga,home:r.home,min:0,start:false,goal:0,ast:0,rating:0,injured:p.injury});
     return;
   }
   var lvl=c.str, diff=p.ovr-lvl;

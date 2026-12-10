@@ -3040,9 +3040,15 @@ function weeklyMisc(){
     var ten=clubTenureInfo(p), cObj=CLUBS[p.clubId];
     var notNewJoin=(!p.joinedAt||diffDays(p.joinedAt,G.date)>=120)&&(!p.noTransferUntil||G.date>p.noTransferUntil)&&!(ten&&ten.fy===G.season&&G.date.slice(5)<'06-01');
     var lowRole=(p.status==='로테이션'||p.status==='후보'||p.status==='2군·유스'||p.status==='불만');
+    var isCoreRole=(p.status==='주전'||p.status==='핵심 주전'||p.status==='핵심');
+    var sAvg=(p.s&&p.s.rn>=3)?(p.s.rsum/p.s.rn):0;
+    var sGa=(p.s?((p.s.g||0)+(p.s.a||0)):0);
+    var curHist=(p.hist&&p.hist.length)?p.hist[p.hist.length-1]:null;
+    var hasCurAward=!!(curHist&&curHist.clubId===p.clubId&&curHist.awards&&curHist.awards.length);
+    var isValuable=isCoreRole||(sAvg>=6.8)||(sGa>=5)||hasCurAward;
     var over1yr=ten&&(G.season-ten.fy>=1);
     var belowClub=cObj&&p.ovr<cObj.str-3&&!(p.age<=22&&p.pot>=cObj.str);
-    if(relCool&&notNewJoin&&isPro(p.clubId)&&((lowRole&&over1yr)||belowClub||p.ovrDrop)&&chance(0.06)){
+    if(!isValuable&&relCool&&notNewJoin&&isPro(p.clubId)&&((lowRole&&over1yr)||belowClub||p.ovrDrop)&&chance(0.06)){
       p.lastReleaseMail=G.date;
       p.transferListed=true;
       var rc=CLUBS[p.clubId];
@@ -3055,9 +3061,11 @@ function weeklyMisc(){
       G.tick.events.push(p.name+' 구단 방출(전력 외) 통보 수신');
     }
     // 낮은 확률 상호 계약 해지 제안 (잔여 연봉 45~65% 합의금 + 에이전시 수수료)
+    // 주전·핵심·고평점·공격포인트 다수·현 소속 수상자는 절대 제외, 단순 이적명단(transferListed)만으로도 제외
     var mutCool=!p.lastMutualMail||diffDays(p.lastMutualMail,G.date)>120;
     var cEndD=contractEndOf(p), remDays=cEndD?diffDays(G.date,cEndD):0;
-    if(mutCool&&notNewJoin&&isPro(p.clubId)&&remDays>=60&&((lowRole&&over1yr)||belowClub||p.transferListed)&&chance(0.015)){
+    var mutWeak=(!cObj||p.ovr<cObj.str-1);
+    if(!isValuable&&mutWeak&&mutCool&&notNewJoin&&isPro(p.clubId)&&remDays>=60&&((lowRole&&over1yr)||belowClub)&&chance(0.05)){
       p.lastMutualMail=G.date;
       var remYrs=Math.max(0.25,remDays/365);
       var sevPay=Math.max(2000000,Math.round((p.salary||10000000)*remYrs*rnd(0.45,0.65)));

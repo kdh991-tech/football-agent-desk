@@ -1109,6 +1109,55 @@ function histClubPool(lgs,avoid){
   }
   return pool;
 }
+/* 커리어 이력 전용 가상 하부리그 구단 풀 (실제 게임 리그 비활성화) */
+var HIST_EXTRA_CLUBS={
+  BR:{
+    2:[
+      {name:'세아라',league:'🇧🇷 브라질 2부 · 세리에 B'},
+      {name:'고이아스',league:'🇧🇷 브라질 2부 · 세리에 B'},
+      {name:'아바이',league:'🇧🇷 브라질 2부 · 세리에 B'},
+      {name:'쿠리치바',league:'🇧🇷 브라질 2부 · 세리에 B'},
+      {name:'폰테 프레타',league:'🇧🇷 브라질 2부 · 세리에 B'},
+      {name:'아메리카 미네이루',league:'🇧🇷 브라질 2부 · 세리에 B'},
+      {name:'구아라니',league:'🇧🇷 브라질 2부 · 세리에 B'},
+      {name:'샤페코엔시',league:'🇧🇷 브라질 2부 · 세리에 B'}
+    ],
+    3:[
+      {name:'나우치쿠',league:'🇧🇷 브라질 3부 · 세리에 C'},
+      {name:'피게이렌시',league:'🇧🇷 브라질 3부 · 세리에 C'},
+      {name:'론드리나',league:'🇧🇷 브라질 3부 · 세리에 C'},
+      {name:'콘피안사',league:'🇧🇷 브라질 3부 · 세리에 C'},
+      {name:'볼타 레돈다',league:'🇧🇷 브라질 3부 · 세리에 C'},
+      {name:'이피랑가',league:'🇧🇷 브라질 3부 · 세리에 C'},
+      {name:'레모',league:'🇧🇷 브라질 3부 · 세리에 C'},
+      {name:'CSA',league:'🇧🇷 브라질 3부 · 세리에 C'}
+    ],
+    4:[
+      {name:'산타 크루즈',league:'🇧🇷 브라질 4부 · 세리에 D'},
+      {name:'포르투게자',league:'🇧🇷 브라질 4부 · 세리에 D'},
+      {name:'아메리카 나탈',league:'🇧🇷 브라질 4부 · 세리에 D'},
+      {name:'페로비아리오',league:'🇧🇷 브라질 4부 · 세리에 D'},
+      {name:'브라질리엔시',league:'🇧🇷 브라질 4부 · 세리에 D'},
+      {name:'마나우스',league:'🇧🇷 브라질 4부 · 세리에 D'},
+      {name:'인터 지 리메이라',league:'🇧🇷 브라질 4부 · 세리에 D'},
+      {name:'트레지',league:'🇧🇷 브라질 4부 · 세리에 D'}
+    ]
+  }
+};
+function histPickExtraClub(nat,tier,avoid){
+  var byNat=HIST_EXTRA_CLUBS[nat];
+  if(!byNat) return null;
+  var list=byNat[tier]||byNat[Math.min(4,Math.max(2,tier))];
+  if(!list||!list.length) return null;
+  var pool=[], i;
+  for(i=0;i<list.length;i++){
+    if(avoid&&avoid.indexOf(list[i].name)>=0) continue;
+    pool.push(list[i]);
+  }
+  if(!pool.length) pool=list;
+  var picked=pick(pool);
+  return {cid:null,lgId:null,name:picked.name,league:picked.league};
+}
 function histPickClub(lgs,avoid){
   var pool=histClubPool(lgs,avoid);
   if(!pool.length) pool=histClubPool(lgs,null);
@@ -1201,7 +1250,9 @@ function genCareer(o,year){
   } else {
     fy=birth+16; ty=Math.min(birth+17,proStart-1,curY);
     if(age>=16&&ty>=fy){
-      c=histPickClub(histLeaguesIn(home),avoid);
+      var yTier=(curTier>=3&&ovr<62)?curTier:(ovr<58?3:1);
+      c=(nat==='BR'&&yTier>=2)?histPickExtraClub('BR',yTier,avoid):histPickClub(histLeaguesIn(home,yTier),avoid);
+      if(!c) c=histPickClub(histLeaguesIn(home),avoid);
       if(c){ add(fy,ty,c.name,c.league,histStatGen(pos,ovr,ty-fy+1,true,5),'유스 졸업',0); avoid.push(c.name); }
     }
   }
@@ -1236,8 +1287,12 @@ function genCareer(o,year){
     }
     var reg=(isCur&&region)?region:((nat==='KR')?'kr':home);
     c=histPickClub(histLeaguesIn(reg,tiers[i]),avoid);
-    if(!c) c=histPickClub(histLeaguesIn(reg),avoid);
+    if(!c&&nat==='BR'&&tiers[i]>=2) c=histPickExtraClub('BR',tiers[i],avoid);
+    if(!c&&region&&region!==reg) c=histPickClub(histLeaguesIn(region,tiers[i]),avoid);
     if(!c) c=histPickClub(histLeaguesIn(null,tiers[i]),avoid);
+    if(!c&&tiers[i]>1&&(tiers[i]-1>1||ovr>=60)) c=histPickClub(histLeaguesIn(reg,tiers[i]-1),avoid);
+    if(!c&&(tiers[i]<=2||ovr>=62)) c=histPickClub(histLeaguesIn(reg),avoid);
+    if(!c) c=histPickClub(histLeaguesIn(null,Math.max(2,tiers[i])),avoid);
     if(!c) c=histPickClub(histLeaguesIn(null),avoid);
     if(!c) continue;
     avoid.push(c.name);
@@ -1332,6 +1387,8 @@ function genPastAwards(pos,ovr,st,tier,yrs,ageStart,yrEnd,lgShort,curY,cid,lgId,
     }
   }
   var gpg=goals/Math.max(1,yrs), apg=asts/Math.max(1,yrs);
+  var minAwOvr=(tier===1?68:(tier===2?60:(tier===3?54:48)));
+  if(ovr<minAwOvr) return aw.slice(0,2);
   var indBonus=(ovr>=68?0.03:(ovr>=60?0.015:0));
   if(pos==='GK'){
     if(chance(0.03+indBonus)) aw.push('🧤 '+ty+' '+awL+' 최우수 GK');

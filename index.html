@@ -3325,9 +3325,10 @@ function resolvePlayoffs(isAutumn){
     uTbl=standings(po.upper);
     lTbl=standings(po.lower);
     if(!uTbl.length||!lTbl.length) continue;
+    var eligLower=lTbl.filter(function(cid){ return canPromoteTo(cid, po.upper); });
     rounds=[]; promoted=[]; relegated=[]; stayed=[];
     if(po.type==='promo4'){
-      var t0=lTbl[po.lIdx[0]], t1=lTbl[po.lIdx[1]], t2=lTbl[po.lIdx[2]], t3=lTbl[po.lIdx[3]];
+      var t0=eligLower[po.lIdx[0]], t1=eligLower[po.lIdx[1]], t2=eligLower[po.lIdx[2]], t3=eligLower[po.lIdx[3]];
       if(t0&&t1&&t2&&t3){
         var sf1=runPlayoffTie(t0,t3,po.name+' 준결승',false);
         var sf2=runPlayoffTie(t1,t2,po.name+' 준결승',false);
@@ -3339,7 +3340,7 @@ function resolvePlayoffs(isAutumn){
       }
     } else if(po.type==='updown'){
       var ui=po.uIdx[0]<0?uTbl.length+po.uIdx[0]:po.uIdx[0];
-      var uClub=uTbl[ui], lClub=lTbl[po.lIdx[0]];
+      var uClub=uTbl[ui], lClub=eligLower[po.lIdx[0]];
       if(uClub&&lClub){
         var ud=runPlayoffTie(lClub,uClub,po.name,true);
         rounds.push({label:'승강 결정전(합산)',ties:[ud]});
@@ -3355,7 +3356,7 @@ function resolvePlayoffs(isAutumn){
       var ui2=po.uIdx[0]<0?uTbl.length+po.uIdx[0]:po.uIdx[0];
       var uClub2=uTbl[ui2];
       var cands=[], ci;
-      for(ci=0;ci<po.lIdx.length;ci++) if(lTbl[po.lIdx[ci]]) cands.push(lTbl[po.lIdx[ci]]);
+      for(ci=0;ci<po.lIdx.length;ci++) if(eligLower[po.lIdx[ci]]) cands.push(eligLower[po.lIdx[ci]]);
       if(uClub2&&cands.length>=2){
         var challenger=cands[cands.length-1];
         if(cands.length===3){
@@ -3511,6 +3512,7 @@ function endAutumnSeason(){
   publishEuroSeasonEnd();
   resolvePlayoffs(true);
   awardLeagueIndividuals(true, autLabel);
+  G.rolloverAutumn=promRelPlanFor(true);
   var champSet={}, promoSet={};
   for(var fk in G.finalTables){ if(has(G.finalTables,fk)&&isAutumnLeague(fk)&&G.finalTables[fk].length) champSet[G.finalTables[fk][0]]=1; }
   for(i=0;i<(G.rolloverAutumn||[]).length;i++){

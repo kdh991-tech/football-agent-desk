@@ -1848,11 +1848,11 @@ function simPlayerMatch(p,r){
       }
     }
     var remGoals=Math.max(0,tg-usedGoals), remAsts=Math.max(0,tg-usedAsts);
-    var wg=clamp((POS_GW[p.pos]||0.12)*(0.75+diff*0.05)*(min/90),0.01,0.72);
-    var wa=clamp((POS_AW[p.pos]||0.18)*(0.75+diff*0.05)*(min/90),0.01,0.6);
-    /* 고OVR 선수의 하위 리그 활약 보정 (컵대회 제외) */
-    var domBonus=(!r.isCup&&diff>=4)?Math.min(0.65,(diff-3)*0.065):0;
-    if(domBonus>0){ wg=clamp(wg*(1+domBonus),0.01,0.86); wa=clamp(wa*(1+domBonus),0.01,0.72); }
+    var wg=clamp((POS_GW[p.pos]||0.12)*(0.78+diff*0.025)*(min/90),0.01,0.72);
+    var wa=clamp((POS_AW[p.pos]||0.18)*(0.78+diff*0.025)*(min/90),0.01,0.6);
+    /* 고OVR 선수의 하위 리그 활약 보정 (컵대회 제외): OVR 70대는 30~40골대, 90+만 폭발 */
+    var domBonus=(!r.isCup&&diff>=4)?Math.min(0.50,(diff-3)*0.022):0;
+    if(domBonus>0){ wg=clamp(wg*(1+domBonus),0.01,0.85); wa=clamp(wa*(1+domBonus),0.01,0.70); }
     /* 한국 리그 브라질 선수: 공격포인트 기대값 상승 */
     if(fit){ wg=clamp(wg*fit.goal,0.01,0.88); wa=clamp(wa*fit.ast,0.01,0.74); }
     for(i=0;i<tg;i++){

@@ -5498,6 +5498,11 @@ function proactiveOffers(){
     if(p.reqTransfer||p.bosmanDeal||p.pendingMove) continue;
     if(p.pendingDeals&&p.pendingDeals.length) continue;
     if(p.noTransferUntil&&G.date<=p.noTransferUntil) continue;
+    var pClub=(p.clubId&&CLUBS[p.clubId])?CLUBS[p.clubId]:null;
+    var inWin=windowInfo(pClub?pClub.conf:null).open;
+    var boosted0=!!(p.rumorBoostUntil&&G.date<=p.rumorBoostUntil);
+    var cdDays=inWin?10:45;
+    if(p.lastProactiveOfferDate&&diffDays(p.lastProactiveOfferDate,G.date)<cdDays&&!boosted0) continue;
     var sentThisTick=false;
     /* 1) 구단 관계도 기반 선제 역오퍼 (프로 소속 + 관계도 62+) */
     if(p.clubId){
@@ -5512,9 +5517,11 @@ function proactiveOffers(){
         if(farMoveBlocked(p,k)) continue;          /* 비현실적 원거리 역오퍼 차단 */
         cands.push([k,G.trust.clubs[k]]);
       }
-      if(cands.length&&chance(0.012+(cands.length*0.006))){
+      var relPr=inWin?Math.min(0.032,0.008+(cands.length*0.003)):Math.min(0.0045,0.0015+(cands.length*0.0004));
+      if(cands.length&&chance(relPr)){
         best=pick(cands)[0]; c=CLUBS[best];
         if(autoDeclineForTest(p,best)){ sentThisTick=true; continue; }
+        p.lastProactiveOfferDate=G.date;
         var salary=Math.round(Math.max(p.salary||0,estSalary(p.ovr,best))*rnd(1.15,1.45)/1000000)*1000000;
         var fee=Math.round(estValue(p.ovr,p.age,p.clubId)*rnd(1.05,1.4)/10000000)*10000000;
         var deal={playerId:p.id,clubId:best,kind:'transfer',baseSalary:salary,baseFee:p.fee,baseTransfer:fee,
@@ -5540,8 +5547,9 @@ function proactiveOffers(){
     if(!sentThisTick&&hotStat&&!p.pendingMove&&!p.bosmanDeal){
       var avg=hotStat.avg, pts=hotStat.pts;
       var hotPr=(hotStat.prev?0.022:0.028)+(avg>=7.45?0.032:0)+(pts>=8?0.028:0);
-      if(boosted) hotPr=hotPr*2.2+0.025; /* 언론 플레이 3주간 부스트 (100% 보장은 아님) */
-      var wantRumor=(!p.rumorAt||diffDays(p.rumorAt,G.date)>=20)&&chance(0.05);
+      hotPr=hotPr*(inWin?0.78:0.14);
+      if(boosted) hotPr=hotPr*2.2+(inWin?0.025:0.008); /* 언론 플레이 3주간 부스트 (100% 보장은 아님) */
+      var wantRumor=(!p.rumorAt||diffDays(p.rumorAt,G.date)>=20)&&chance(inWin?0.045:0.015);
       if(chance(hotPr)||wantRumor){
         var curLg=p.clubId?leagueOfClub(p.clubId):'';
         var curClub=(p.clubId&&CLUBS[p.clubId])?CLUBS[p.clubId]:null;
@@ -5630,6 +5638,7 @@ function proactiveOffers(){
             }
           } else if(!autoDeclineForTest(p,best)){
             p.rumorClub=null;
+            p.lastProactiveOfferDate=G.date;
             var isOil=(c.conf==='ARB'), isChn=(c.league==='chn1'||c.league==='chn2');
             var salMul=isOil?rnd(1.35,1.75):(isChn?rnd(1.2,1.5):rnd(1.1,1.38));
             var feeMul=isOil?rnd(1.35,1.8):(isChn?rnd(1.2,1.5):rnd(1.05,1.35));
@@ -5750,6 +5759,14 @@ function farMoveBlocked(p,toCid){
     if(ref.tier>=3&&ovr<68) return true;
     if(ref.lg!=='kr1'&&ref.lg!=='kr2'&&ovr<66) return true;
     if((ref.lg==='kr1'||ref.lg==='kr2')&&ovr<60) return true;
+  }
+  /* 유럽 구단 → 타 대륙 3~4부(J3·J4·K3·K4 등) 영입 현실화 */
+  if(toC.conf==='EUR'&&ref.conf!=='EUR'){
+    if(ref.tier>=4) return true;
+    if(ref.tier===3){
+      var pPts=(p.s?(p.s.goal||0)+(p.s.ast||0):0), pAvg=(p.s&&p.s.rn)?(p.s.rsum/p.s.rn):0;
+      if(!(p.age<=21&&ovr>=70&&(pAvg>=7.4||pPts>=8))) return true;
+    }
   }
   if(ref.conf&&ref.conf===toC.conf) return false;                             /* 같은 리그권 */
   if(ref.conf&&confGroupOf(ref.conf)===confGroupOf(toC.conf)){               /* 한·일·아시아 안의 이동 */
@@ -7157,7 +7174,7 @@ function viewLeague(){
     }
     html+='</div>';
   }
-  var prevYrs=G.prevTables?Object.keys(G.prevTables).map(Number).sort(function(a,b){return b-a;}):[];
+  var prevYrs=G.prevTables?Object.keys(G.prevTables).filter(function(k){return /^\d{4}$/.test(k);}).map(Number).sort(function(a,b){return b-a;}):[];
   if(!prevYrs.length&&G.finalTables&&G.finalTables[lg]&&G.finalTables[lg].length) prevYrs=[G.season-1];
   var viewYr=UI.lgSeason&&prevYrs.indexOf(UI.lgSeason)>=0?UI.lgSeason:null;
   var prevEntry=(viewYr&&G.prevTables&&G.prevTables[viewYr])?G.prevTables[viewYr][lg]:null;

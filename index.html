@@ -3449,31 +3449,82 @@ function endAutumnSeason(){
     }
   }
   G.prevTables['aut_'+autYr]=snap;
-  publishEuroSeasonEnd();
-  resolvePlayoffs(true);
-  var top=null, topAst=null;
+function awardLeagueIndividuals(isAutumn, seasonLabel){
+  var byLg={}, i, p;
   for(i=0;i<G.players.length;i++){
-    var p=G.players[i];
-    if(!p.clubId||!isAutumnClub(p.clubId)) continue;
-    var avg=p.s.rn?p.s.rsum/p.s.rn:0;
-    var lgR=(CLUBS[p.clubId]&&LEAGUES[CLUBS[p.clubId].league])?leagueRounds(CLUBS[p.clubId].league):38;
+    p=G.players[i];
+    if(!p.clubId||!CLUBS[p.clubId]) continue;
+    if(!!isAutumnClub(p.clubId)!==!!isAutumn) continue;
+    var lgId=CLUBS[p.clubId].league;
+    if(!lgId||!LEAGUES[lgId]) continue;
+    if(!byLg[lgId]) byLg[lgId]=[];
+    byLg[lgId].push(p);
+  }
+  for(var lgId in byLg){
+    if(!has(byLg,lgId)) continue;
+    var list=byLg[lgId], lgName=LEAGUES[lgId].name||'리그', lgR=leagueRounds(lgId);
     var minMvp=Math.max(8,Math.floor(lgR*0.5));
     var minGk=Math.max(8,Math.floor(lgR*0.52));
     var minBest=Math.max(10,Math.floor(lgR*0.58));
     var minGoal=Math.max(7,Math.floor(lgR*0.35));
     var minAst=Math.max(5,Math.floor(lgR*0.22));
-    if(p.s.goal>=minGoal&&(!top||p.s.goal>top.s.goal)){ top=p; }
-    if(p.s.ast>=minAst&&(!topAst||p.s.ast>topAst.s.ast)){ topAst=p; }
-    var mvpProb=(p.ovr-CLUBS[p.clubId].str>=6&&avg>=7.7)?0.88:0.5;
-    var awLg=(p.clubId&&CLUBS[p.clubId]&&LEAGUES[CLUBS[p.clubId].league])?LEAGUES[CLUBS[p.clubId].league].name:'리그';
-    if(avg>=7.5&&p.s.app>=minMvp&&chance(mvpProb)){ publish('award',{playerId:p.id,kind:'리그 MVP'}); histAwardPush(p,'⭐ '+autLabel+' '+awLg+' MVP'); boostSeasonOvr(p,1,'리그 MVP'); }
-    else if(p.pos==='GK'&&avg>=7.0&&p.s.app>=minGk&&chance(0.45)){ publish('award',{playerId:p.id,kind:'최우수 GK'}); histAwardPush(p,'🧤 '+autLabel+' '+awLg+' 최우수 GK'); boostSeasonOvr(p,1,'최우수 GK'); }
-    else if(p.age<=22&&avg>=7.0&&p.s.app>=minMvp&&chance(0.45)){ publish('award',{playerId:p.id,kind:'영플레이어상'}); histAwardPush(p,'🌟 '+autLabel+' '+awLg+' 영플레이어상'); boostSeasonOvr(p,1,'영플레이어상'); }
-    else if(avg>=7.15&&p.s.app>=minBest&&chance(0.4)){ publish('award',{playerId:p.id,kind:'베스트 XI'}); histAwardPush(p,'🏅 '+autLabel+' '+awLg+' 베스트 XI'); boostSeasonOvr(p,1,'베스트 XI'); }
+    var bestMvp=null, bestMvpScore=-1;
+    var bestGk=null, bestGkAvg=-1;
+    var bestYoung=null, bestYoungAvg=-1;
+    var topGoal=null, topAst=null;
+    for(i=0;i<list.length;i++){
+      p=list[i];
+      var avg=p.s.rn?p.s.rsum/p.s.rn:0;
+      if(p.s.goal>=minGoal&&(!topGoal||p.s.goal>topGoal.s.goal)) topGoal=p;
+      if(p.s.ast>=minAst&&(!topAst||p.s.ast>topAst.s.ast)) topAst=p;
+      if(avg>=7.5&&p.s.app>=minMvp){
+        var mScore=avg*100+(p.s.goal+p.s.ast)*0.5;
+        if(mScore>bestMvpScore){ bestMvp=p; bestMvpScore=mScore; }
+      }
+      if(p.pos==='GK'&&avg>=7.0&&p.s.app>=minGk&&avg>bestGkAvg){ bestGk=p; bestGkAvg=avg; }
+      if(p.age<=22&&avg>=7.0&&p.s.app>=minMvp&&avg>bestYoungAvg){ bestYoung=p; bestYoungAvg=avg; }
+    }
+    if(bestMvp){ publish('award',{playerId:bestMvp.id,kind:'리그 MVP'}); histAwardPush(bestMvp,'⭐ '+seasonLabel+' '+lgName+' MVP'); boostSeasonOvr(bestMvp,1,'리그 MVP'); }
+    if(bestGk){ publish('award',{playerId:bestGk.id,kind:'최우수 GK'}); histAwardPush(bestGk,'🧤 '+seasonLabel+' '+lgName+' 최우수 GK'); boostSeasonOvr(bestGk,1,'최우수 GK'); }
+    if(bestYoung&&bestYoung!==bestMvp){ publish('award',{playerId:bestYoung.id,kind:'영플레이어상'}); histAwardPush(bestYoung,'🌟 '+seasonLabel+' '+lgName+' 영플레이어상'); boostSeasonOvr(bestYoung,1,'영플레이어상'); }
+    if(topGoal){ publish('award',{playerId:topGoal.id,kind:'득점왕'}); histAwardPush(topGoal,'🥇 '+seasonLabel+' '+lgName+' 득점왕'); boostSeasonOvr(topGoal,1,'득점왕'); }
+    if(topAst){ publish('award',{playerId:topAst.id,kind:'도움왕'}); histAwardPush(topAst,'🥇 '+seasonLabel+' '+lgName+' 도움왕'); boostSeasonOvr(topAst,1,'도움왕'); }
+    for(i=0;i<list.length;i++){
+      p=list[i];
+      if(p===bestMvp||p===bestGk||p===bestYoung) continue;
+      var avg2=p.s.rn?p.s.rsum/p.s.rn:0;
+      if(avg2>=7.15&&p.s.app>=minBest&&chance(0.4)){
+        publish('award',{playerId:p.id,kind:'베스트 XI'}); histAwardPush(p,'🏅 '+seasonLabel+' '+lgName+' 베스트 XI'); boostSeasonOvr(p,1,'베스트 XI');
+      }
+    }
   }
-  if(top){ var topLg=LEAGUES[CLUBS[top.clubId].league].name; publish('award',{playerId:top.id,kind:'득점왕'}); histAwardPush(top,'🥇 '+autLabel+' '+topLg+' 득점왕'); boostSeasonOvr(top,1,'득점왕'); }
-  if(topAst){ var astLg=LEAGUES[CLUBS[topAst.clubId].league].name; publish('award',{playerId:topAst.id,kind:'도움왕'}); histAwardPush(topAst,'🥇 '+autLabel+' '+astLg+' 도움왕'); boostSeasonOvr(topAst,1,'도움왕'); }
-  G.rolloverAutumn=promRelPlanFor(true);
+}
+function endAutumnSeason(){
+  var yr=+G.date.slice(0,4), prevAutYr=yr-1, autLabel=prevAutYr+'-'+String(yr).slice(-2);
+  var i, lgId, champ;
+  if(!G.prevTables) G.prevTables={};
+  var autSnap={};
+  for(i=0;i<LEAGUE_ORDER.length;i++){
+    lgId=LEAGUE_ORDER[i];
+    if(!isAutumnLeague(lgId)) continue;
+    champ=standings(lgId)[0];
+    G.finalTables[lgId]=standings(lgId);
+    if(G.leagues[lgId]&&G.leagues[lgId].table){
+      var tblCopy={}, cidK;
+      for(cidK in G.leagues[lgId].table){ if(has(G.leagues[lgId].table,cidK)) tblCopy[cidK]=G.leagues[lgId].table[cidK].slice(); }
+      autSnap[lgId]={ids:G.finalTables[lgId].slice(),tbl:tblCopy};
+    }
+    if(playersAt(champ).length && !(G.leagues[lgId]&&G.leagues[lgId]._champRecorded)){
+      if(G.leagues[lgId]) G.leagues[lgId]._champRecorded=true;
+      addRep(10,'리그 우승'); addClubTrust(champ,6);
+      var lps=playersAt(champ);
+      for(var li=0;li<lps.length;li++) histAwardPush(lps[li],'🏆 '+autLabel+' '+LEAGUES[lgId].name+' 우승');
+    }
+  }
+  G.prevTables['aut_'+prevAutYr]=autSnap;
+  publishEuroSeasonEnd();
+  resolvePlayoffs(true);
+  awardLeagueIndividuals(true, autLabel);
   var champSet={}, promoSet={};
   for(var fk in G.finalTables){ if(has(G.finalTables,fk)&&isAutumnLeague(fk)&&G.finalTables[fk].length) champSet[G.finalTables[fk][0]]=1; }
   for(i=0;i<G.rolloverAutumn.length;i++){
@@ -3560,28 +3611,7 @@ function endSeason(){
   resolvePlayoffs(false);
   G.trophies.push({year:G.season,comp:'리그',club:G.finalTables.kr1?G.finalTables.kr1[0]:standings('kr1')[0]});
   publish('season',{final:true,lines:lines});
-  var top=null, topAst=null;
-  for(i=0;i<G.players.length;i++){
-    var p=G.players[i];
-    if(!p.clubId||isAutumnClub(p.clubId)) continue;
-    var avg=p.s.rn?p.s.rsum/p.s.rn:0;
-    var lgR=(CLUBS[p.clubId]&&LEAGUES[CLUBS[p.clubId].league])?leagueRounds(CLUBS[p.clubId].league):34;
-    var minMvp=Math.max(8,Math.floor(lgR*0.5));
-    var minGk=Math.max(8,Math.floor(lgR*0.52));
-    var minBest=Math.max(10,Math.floor(lgR*0.58));
-    var minGoal=Math.max(7,Math.floor(lgR*0.35));
-    var minAst=Math.max(5,Math.floor(lgR*0.22));
-    if(p.s.goal>=minGoal&&(!top||p.s.goal>top.s.goal)){ top=p; }
-    if(p.s.ast>=minAst&&(!topAst||p.s.ast>topAst.s.ast)){ topAst=p; }
-    var mvpProb=(p.ovr-CLUBS[p.clubId].str>=6&&avg>=7.7)?0.88:0.5;
-    var awLg=(p.clubId&&CLUBS[p.clubId]&&LEAGUES[CLUBS[p.clubId].league])?LEAGUES[CLUBS[p.clubId].league].name:'리그';
-    if(avg>=7.5&&p.s.app>=minMvp&&chance(mvpProb)){ publish('award',{playerId:p.id,kind:'리그 MVP'}); histAwardPush(p,'⭐ '+G.season+' '+awLg+' MVP'); boostSeasonOvr(p,1,'리그 MVP'); }
-    else if(p.pos==='GK'&&avg>=7.0&&p.s.app>=minGk&&chance(0.45)){ publish('award',{playerId:p.id,kind:'최우수 GK'}); histAwardPush(p,'🧤 '+G.season+' '+awLg+' 최우수 GK'); boostSeasonOvr(p,1,'최우수 GK'); }
-    else if(p.age<=22&&avg>=7.0&&p.s.app>=minMvp&&chance(0.45)){ publish('award',{playerId:p.id,kind:'영플레이어상'}); histAwardPush(p,'🌟 '+G.season+' '+awLg+' 영플레이어상'); boostSeasonOvr(p,1,'영플레이어상'); }
-    else if(avg>=7.15&&p.s.app>=minBest&&chance(0.4)){ publish('award',{playerId:p.id,kind:'베스트 XI'}); histAwardPush(p,'🏅 '+G.season+' '+awLg+' 베스트 XI'); boostSeasonOvr(p,1,'베스트 XI'); }
-  }
-  if(top){ var topLg=(top.clubId&&CLUBS[top.clubId]&&LEAGUES[CLUBS[top.clubId].league])?LEAGUES[CLUBS[top.clubId].league].name:'리그'; publish('award',{playerId:top.id,kind:'득점왕'}); histAwardPush(top,'🥇 '+G.season+' '+topLg+' 득점왕'); boostSeasonOvr(top,1,'득점왕'); }
-  if(topAst){ var astLg=(topAst.clubId&&CLUBS[topAst.clubId]&&LEAGUES[CLUBS[topAst.clubId].league])?LEAGUES[CLUBS[topAst.clubId].league].name:'리그'; publish('award',{playerId:topAst.id,kind:'도움왕'}); histAwardPush(topAst,'🥇 '+G.season+' '+astLg+' 도움왕'); boostSeasonOvr(topAst,1,'도움왕'); }
+  awardLeagueIndividuals(false, String(G.season));
   G.rollover=promRelPlanFor(false);
   var champSet={}, promoSet={};
   for(var fk in G.finalTables){ if(has(G.finalTables,fk)&&!isAutumnLeague(fk)&&G.finalTables[fk].length) champSet[G.finalTables[fk][0]]=1; }

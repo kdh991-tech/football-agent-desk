@@ -3401,6 +3401,8 @@ function runPlayoffTie(a,b,compName,twoLeg){
 function resolvePlayoffs(isAutumn){
   if(typeof PO_DEFS==='undefined') return;
   if(!G.playoffs) G.playoffs={};
+  if(!G.prevPlayoffs) G.prevPlayoffs={};
+  var poSeasonKey=isAutumn?('aut_'+(+G.date.slice(0,4)-1)):String(G.season);
   var i, po, uTbl, lTbl, rounds, promoted, relegated, stayed, lines=[];
   for(i=0;i<PO_DEFS.length;i++){
     po=PO_DEFS[i];
@@ -3508,7 +3510,9 @@ function resolvePlayoffs(isAutumn){
         }
       }
     }
-    G.playoffs[po.id]={id:po.id,name:po.name,upper:po.upper,lower:po.lower,lowers:po.lowers||null,type:po.type,rounds:rounds,promoted:promoted,relegated:relegated,stayed:stayed};
+    G.playoffs[po.id]={id:po.id,name:po.name,upper:po.upper,lower:po.lower,lowers:po.lowers||null,type:po.type,season:poSeasonKey,rounds:rounds,promoted:promoted,relegated:relegated,stayed:stayed};
+    if(!G.prevPlayoffs[poSeasonKey]) G.prevPlayoffs[poSeasonKey]={};
+    G.prevPlayoffs[poSeasonKey][po.id]=G.playoffs[po.id];
     var pi;
     for(pi=0;pi<promoted.length;pi++){
       if(playersAt(promoted[pi]).length){ addFeed('🎉',CLUBS[promoted[pi]].name+' — '+po.name+' 승리, 승격 확정!'); addRep(6,'플레이오프 승격'); }
@@ -3619,6 +3623,11 @@ function endAutumnSeason(){
 }
 function newAutumnSeason(){
   var yr=+G.date.slice(0,4), prevAutYr=yr-1, i, p, k;
+  if(G.playoffs){
+    for(var apk in G.playoffs){
+      if(has(G.playoffs,apk)&&isAutumnLeague(G.playoffs[apk].upper)) delete G.playoffs[apk];
+    }
+  }
   if(G.rolloverAutumn){
     for(i=0;i<G.rolloverAutumn.length;i++){
       var mv=G.rolloverAutumn[i];
@@ -3770,6 +3779,11 @@ function promRelPlan(){ return promRelPlanFor(undefined); }
 function newSeason(){
   var yr=+G.date.slice(0,4), i, p, c, k;
   G.season=yr; G.cal.played=0; G.winter=null;
+  if(G.playoffs){
+    for(var spk in G.playoffs){
+      if(has(G.playoffs,spk)&&!isAutumnLeague(G.playoffs[spk].upper)) delete G.playoffs[spk];
+    }
+  }
   // apply promotions (춘추제만)
   if(G.rollover){
     for(i=0;i<G.rollover.length;i++){
@@ -7402,11 +7416,19 @@ function viewLeague(){
   if(LEAGUES[lg].down) legParts.push('빨강 = 직행 강등 (하위 '+LEAGUES[lg].down+'팀)');
   legParts.push('노란 점 = 우리 선수 소속');
   html+='<div class="hint" style="margin-top:7px">'+legParts.join(' · ')+'</div>';
-  if(G.playoffs){
+  var poSrc=null;
+  if(viewYr){
+    var pPoKey=isAutumnLeague(lg)?('aut_'+viewYr):String(viewYr);
+    if(G.prevPlayoffs&&G.prevPlayoffs[pPoKey]) poSrc=G.prevPlayoffs[pPoKey];
+    else if(viewYr===G.season-1&&G.playoffs&&st.round<rounds) poSrc=G.playoffs;
+  } else if(G.playoffs&&st.round>=rounds){
+    poSrc=G.playoffs;
+  }
+  if(poSrc){
     var relPos=[], pk3;
-    for(pk3 in G.playoffs){
-      if(!has(G.playoffs,pk3)) continue;
-      var poObj=G.playoffs[pk3];
+    for(pk3 in poSrc){
+      if(!has(poSrc,pk3)) continue;
+      var poObj=poSrc[pk3];
       if(poObj.upper===lg||poObj.lower===lg||(poObj.lowers&&poObj.lowers.indexOf(lg)>=0)) relPos.push(poObj);
     }
     if(relPos.length){

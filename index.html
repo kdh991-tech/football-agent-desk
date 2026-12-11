@@ -1801,15 +1801,38 @@ function loadGame(){
 }
 
 /* ---------- cups / acl / winter setup ---------- */
-function buildCupBranch(def){
-  var yr=G.season, pool=[], i, lg;
+function buildCupPool(def){
+  var pool=[], i, lg;
   for(i=0;i<def.leagues.length;i++){
     lg=def.leagues[i];
     if(G.members[lg]) pool=pool.concat(G.members[lg]);
   }
-  var sz=pool.length>=32?32:(pool.length>=16?16:8);
-  var alive=shuffle(pool).slice(0,sz);
+  return pool;
+}
+function populateQualifiedCup(cup,def){
+  var qual=[], seen={}, qi, qcup, pool=buildCupPool(def), rest=[], ri;
+  if(def.qualCups){
+    for(qi=0;qi<def.qualCups.length;qi++){
+      qcup=G.cup&&G.cup[def.qualCups[qi]];
+      if(qcup&&qcup.winner&&!seen[qcup.winner]){ qual.push(qcup.winner); seen[qcup.winner]=1; }
+    }
+  }
+  pool=shuffle(pool);
+  for(ri=0;ri<pool.length;ri++){
+    if(!seen[pool[ri]]){ rest.push(pool[ri]); seen[pool[ri]]=1; }
+  }
+  var sz=cup.sz||32;
+  var alive=qual.concat(rest).slice(0,sz);
   while(alive.length<sz&&pool.length){ alive.push(pool[alive.length%pool.length]); }
+  cup.alive=shuffle(alive);
+  cup.pendingQual=false;
+}
+function buildCupBranch(def){
+  var yr=G.season, pool=buildCupPool(def), i;
+  var sz=(def.qualCups||pool.length>=32)?32:(pool.length>=16?16:8);
+  var pendingQual=!!(def.qualCups&&def.qualCups.length);
+  var alive=pendingQual?[]:shuffle(pool).slice(0,sz);
+  if(!pendingQual){ while(alive.length<sz&&pool.length){ alive.push(pool[alive.length%pool.length]); } }
   var rounds=(sz===32?5:(sz===16?4:3));
   var isLc=/_lc$|_tr$|_sc$/.test(def.id);
   var sched=def.dates?def.dates.slice():(isLc&&(def.conf==='EUR'||def.conf==='ARB')
@@ -1829,7 +1852,7 @@ function buildCupBranch(def){
     return d1;
   });
   if(rounds>ds.length){ rounds=ds.length; }
-  return {id:def.id,name:def.name,alive:alive,r:0,winner:null,dates:ds,results:[]};
+  return {id:def.id,name:def.name,alive:alive,sz:sz,pendingQual:pendingQual,r:0,winner:null,dates:ds,results:[]};
 }
 function setupCups(){
   var i, def;
@@ -1839,9 +1862,15 @@ function setupCups(){
     G.cup[def.id]=buildCupBranch(def);
   }
 }
+function cupDefById(id){
+  var i;
+  for(i=0;i<NATIONAL_CUPS.length;i++) if(NATIONAL_CUPS[i].id===id) return NATIONAL_CUPS[i];
+  return null;
+}
 function migrateCups(){
   var i, def, cup, added=0;
   if(!G.cup) G.cup={};
+  if(G.cup.jp_q){ delete G.cup.jp_q; added++; }
   for(i=0;i<NATIONAL_CUPS.length;i++){
     def=NATIONAL_CUPS[i];
     if(G.cup[def.id]) continue;
@@ -1850,6 +1879,7 @@ function migrateCups(){
     added++;
     G.__catchUp=1;
     while(cup.r<cup.dates.length&&cup.dates[cup.r]<=G.date){
+      if(cup.pendingQual&&(!cup.alive||!cup.alive.length)) populateQualifiedCup(cup,def);
       cup.results=cup.results||[];
       simBracketRound(cup,cup.name,{},true);
     }
@@ -1878,7 +1908,7 @@ function faCupWinnerForLeague(lgId){
   var i, cup;
   for(i=0;i<NATIONAL_CUPS.length;i++){
     cup=NATIONAL_CUPS[i];
-    if(/_(lc|tr|ch|q)$/.test(cup.id)) continue; // 리그컵·하부컵·예선컵 제외, 자국 FA컵만
+    if(/_(lc|tr|ch|q)$|_q_/.test(cup.id)) continue; // 리그컵·하부컵·예선컵 제외, 자국 FA컵만
     if(cup.leagues&&cup.leagues.indexOf(lgId)>=0&&G.prevCupWinners[cup.id]){
       return G.prevCupWinners[cup.id];
     }
@@ -2525,7 +2555,7 @@ var REAL_ROUNDS={
   sui1:38,sui2:36,sco1:38,sco2:36,sco3:36,sco4:36,irl1:36,irl2:36,
   wal1:32,wal2n:30,wal2s:30,cze1:35,cze2:30,den1:32,nor1:30,fin1:27,swe1:30,cro1:36,srb1:37,hun1:33,aut1:32,
   usa1:34,can1:28,ksa1:34,ksa2:34,uae1:26,qat1:22,
-  chn1:30,chn2:30,tha1:30,tha2:34,tha3:22,idn1:34,vie1:26,vie2:22,mys1:24,mys2:22,sgp1:24,hkg1:20,mac1:18,mdv1:18,mng1:18,mng2:18,myn1:22,gum1:14,aus1:26,nzl1:18,
+  chn1:30,chn2:30,tha1:30,tha2:34,tha3:22,idn1:34,vie1:26,vie2:22,mys1:24,mys2:22,sgp1:24,hkg1:20,mac1:18,mdv1:18,twn1:21,twn2:14,mng1:18,mng2:18,myn1:22,gum1:14,aus1:26,nzl1:18,
   za1:30,eg1:34,mw1:30,bra1:38,bra2:38,arg1:27,arg2:36,uru1:30,chi1:30
 };
 function leagueRounds(lgId){
@@ -3176,6 +3206,10 @@ function checkCups(){
     if(!cup||cup.winner) continue;
     if(cup.r>=cup.dates.length) continue;
     if(G.date!==cup.dates[cup.r]) continue;
+    if(cup.pendingQual&&(!cup.alive||!cup.alive.length)){
+      var cdef=cupDefById(k);
+      if(cdef) populateQualifiedCup(cup,cdef);
+    }
     res={};
     if(!cup.results) cup.results=[];
     simBracketRound(cup, cup.name, res, true);
@@ -7605,11 +7639,30 @@ function viewLeague(){
   /* cups */
   function cupStageLabel(cup){
     if(cup.winner) return '우승 '+CLUBS[cup.winner].name;
+    if(cup.pendingQual&&(!cup.alive||!cup.alive.length)) return '예선 진행 중';
     var n=cup.alive.length;
     return n===2?'결승':(n<=4?'4강':(n<=8?'8강':(n<=16?'16강':'32강')));
   }
+  function cupPrizeText(cupId){
+    if(/_q$|_q_/.test(cupId)) return '우승 시 일본 FA컵 본선 진출';
+    if(/_(lc|tr|ch)$/.test(cupId)) return '';
+    var nc=null, ci2, csi2;
+    for(ci2=0;ci2<NATIONAL_CUPS.length;ci2++){ if(NATIONAL_CUPS[ci2].id===cupId){ nc=NATIONAL_CUPS[ci2]; break; } }
+    if(!nc||!nc.leagues||!nc.leagues.length||typeof CONTINENTALS==='undefined') return '';
+    var topLg=nc.leagues[0];
+    for(ci2=0;ci2<CONTINENTALS.length;ci2++){
+      var cdef=CONTINENTALS[ci2];
+      if(!cdef.allowCup && ['uel','uecl','acl2','acgl','concacaf','caf','lib'].indexOf(cdef.id)<0) continue;
+      for(csi2=0;csi2<(cdef.slots||[]).length;csi2++){
+        if(cdef.slots[csi2][0]===topLg && cdef.slots[csi2][1]>0) return '우승 시 '+cdef.name+' 진출';
+      }
+    }
+    return '';
+  }
   function cupBoxHtml(cup){
-    var out='<div class="cupbox"><h4><span>'+esc(cup.name)+'</span><span class="tag'+(cup.winner?' tag-gold':'')+'">'+esc(cupStageLabel(cup))+'</span></h4>';
+    var prize=cupPrizeText(cup.id);
+    var out='<div class="cupbox"><h4><span>'+esc(cup.name)+'</span><span class="tag'+(cup.winner?' tag-gold':'')+'">'+esc(cupStageLabel(cup))+'</span></h4>'+
+      (prize?'<div style="font-size:10.5px;color:var(--muted);margin:-2px 0 6px">🏆 '+esc(prize)+'</div>':'');
     var myLines=[], pi, mp;
     for(pi=0;pi<G.players.length;pi++){
       mp=G.players[pi];
@@ -7631,11 +7684,15 @@ function viewLeague(){
     }
     if(myLines.length) out+='<div class="alive" style="margin-bottom:5px">'+myLines.join(' ')+'</div>';
     if(!cup.winner){
+      if(cup.pendingQual&&(!cup.alive||!cup.alive.length)){
+        out+='<div class="hint">지역·4부·대학 예선컵 우승팀 확정 후 본선 32강 대진이 편성됩니다.</div>';
+      } else {
       var show=cup.alive.slice(0,8);
       out+='<div class="alive">'+cup.alive.length+'팀 남음 · '+show.map(function(c){
         var hasMine=playersAt(c).length>0;
         return '<span class="tag'+(hasMine?' tag-gold':'')+'">'+esc(CLUBS[c].name)+'</span>';
       }).join('')+(cup.alive.length>8?'<span class="tag">+'+(cup.alive.length-8)+'</span>':'')+'</div>';
+      }
     } else out+='<div class="hint">'+esc(cup.name)+' 우승 — '+esc(CLUBS[cup.winner].name)+'</div>';
     if(cup.results&&cup.results.length){
       var rRows='';
@@ -7651,13 +7708,14 @@ function viewLeague(){
     return out+'</div>';
   }
   var curNat=lg.replace(/[0-9]+$/,'').replace(/(uni|hs|fl|mls|cpl|nasl|2n|2s|3a|3b|3c)$/,'');
-  if(lg==='jpfl') curNat='jp';
+  if(lg==='jpfl'||lg==='jpuni'||lg.indexOf('jp5')===0) curNat='jp';
   html+='<section class="sec"><div class="sec-hd"><h2>국내 컵 대회</h2><span class="more">'+NATIONAL_CUPS.length+'개 대회</span></div>';
   var curCups=[], otherCupsHtml='';
   for(i=0;i<NATIONAL_CUPS.length;i++){
     var nc=NATIONAL_CUPS[i], cup=G.cup[nc.id];
     if(!cup) continue;
-    var isCur=(nc.leagues&&nc.leagues.indexOf(lg)>=0)||nc.id===curNat||nc.id.indexOf(curNat+'_')===0;
+    var isJpSub=/^jp_q_/.test(nc.id);
+    var isCur=(nc.leagues&&nc.leagues.indexOf(lg)>=0)||nc.id===curNat||(!isJpSub&&nc.id.indexOf(curNat+'_')===0);
     if(isCur){ curCups.push(cup); html+=cupBoxHtml(cup); }
     else otherCupsHtml+=cupBoxHtml(cup);
   }
@@ -7758,8 +7816,11 @@ function contBoxHtml(def,br,compact){
       mine=playersAt(cid).length>0;
       if(mine) mineRank=k;
       zone=(k<d)?' lp-d':(po&&k<d+16?' lp-p':' lp-o');
+      var cLgId=leagueOfClub(cid)||(CLUBS[cid]?CLUBS[cid].league:null);
+      var cLgObj=cLgId&&LEAGUES[cLgId]?LEAGUES[cLgId]:null;
+      var cNatTxt=cLgObj?cLgObj.name.replace(/\s*리그.*$/,''):'';
       rows+='<tr class="'+(mine?'me':'')+zone+'"><td>'+(k+1)+'</td>'+
-        '<td class="tm">'+(mine?'<span class="dot"></span>':'')+esc(CLUBS[cid]?CLUBS[cid].name:cid)+'</td>'+
+        '<td class="tm">'+(mine?'<span class="dot"></span>':'')+esc(CLUBS[cid]?CLUBS[cid].name:cid)+(cNatTxt?' <span style="font-size:10px;color:var(--muted);font-weight:400">'+esc(cNatTxt)+'</span>':'')+'</td>'+
         '<td>'+rw[0]+'</td><td>'+rw[1]+'</td><td>'+rw[2]+'</td><td>'+rw[3]+'</td>'+
         '<td>'+((rw[4]-rw[5])>0?'+':'')+(rw[4]-rw[5])+'</td><td><b>'+(rw[1]*3+rw[2])+'</b></td></tr>';
     }

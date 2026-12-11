@@ -598,6 +598,16 @@ var LEAGUE_DEF=[
  ['리베라 클럽',50],['빅토리 클럽',49],['빅토리 워리어스',48],['그린 스트리츠 타이거스',48],
  ['슈퍼 FC',47],['오디 SC',46]
 ]},
+/* --- 대만 1부 리그 --- */
+{id:'twn1',name:'대만 1부 리그',short:'대1',conf:'ASI',tier:1,up:0,upTo:[],down:1,downTo:['twn2'],clubs:[
+ ['타이난 시티',58],['타이중 푸투로',57],['타이파워 FC',56],['항위안 FC',55],
+ ['타이베이 바이킹스',55],['AC 타이베이',54],['밍촨대 FC',53],['가오슝 스트라이커스',52]
+]},
+/* --- 대만 2부 리그 --- */
+{id:'twn2',name:'대만 2부 리그',short:'대2',conf:'ASI',tier:2,up:1,upTo:['twn1'],down:0,downTo:[],clubs:[
+ ['타오위안 인터내셔널',51],['신베이 유나이티드',50],['화롄 시티',50],['타이베이 엘리트',49],
+ ['타이난 아카데미',49],['가오슝 챌린저스',48],['지룽 항구 FC',48],['핑둥 유스',47]
+]},
 /* --- 몽골 1부 리그 --- */
 {id:'mng1',name:'몽골 1부 리그',short:'몽1',conf:'ASI',tier:1,up:0,upTo:[],down:2,downTo:['mng2'],clubs:[
  ['솔라 타운',54],['투브 SC',52],['리베라 워리어스',51],['아반테 시티',50],
@@ -725,7 +735,7 @@ var CONTINENTALS=[
   slots:[['kr1',2],['jp1',2],['ksa1',1],['uae1',1],['qat1',1],['chn1',2],['tha1',2],['aus1',1],['mys1',2],['vie1',2],['idn1',2],['sgp1',2],['hkg1',1],['mac1',1],['myn1',1],['mng1',1]]},
  {id:'acgl',name:'아시아 프론티어 컵',short:'아프론',conf:'ASI',size:16,lp:6,ko:['QF','SF','F'],
   dates:['09-15','09-29','10-20','11-03','11-24','12-08','02-23','03-30','04-27'],
-  slots:[['mng1',2],['mac1',2],['mdv1',2],['myn1',1],['gum1',1],['hkg1',2],['idn1',1],['sgp1',2],['vie1',1],['mys1',2]]},
+  slots:[['mng1',2],['mac1',1],['twn1',1],['mdv1',2],['myn1',1],['gum1',1],['hkg1',2],['idn1',1],['sgp1',2],['vie1',1],['mys1',2]]},
  {id:'concacaf',name:'북중미 챔피언스 컵',short:'북챔컵',conf:'AME',size:16,
   dates:['02-16','03-16','04-20','06-01'],
   slots:[['usa1',11],['can1',5]]},
@@ -744,9 +754,19 @@ var CONTINENTALS=[
 
 var NATIONAL_CUPS=[
  {id:'kr',name:'한국 FA컵',conf:'KOR',leagues:['kr1','kr2','kr3','kr4']},
- {id:'jp',name:'일본 FA컵',conf:'JPN',leagues:['jp1','jp2','jp3','jpfl','jp5','jp5_hok','jp5_toh','jp5_hsn','jp5_tok','jp5_kns','jp5_chg','jp5_shk','jp5_kyu']},
+ {id:'jp',name:'일본 FA컵',conf:'JPN',leagues:['jp1','jp2','jp3'],qualCups:['jp_q_jfl','jp_q_kan','jp_q_hok','jp_q_toh','jp_q_hsn','jp_q_tok','jp_q_kns','jp_q_chg','jp_q_shk','jp_q_kyu','jp_q_uni']},
  {id:'jp_lc',name:'일본 리그컵',conf:'JPN',leagues:['jp1','jp2','jp3'],dates:['04-16','05-21','07-16','09-07','11-01']},
- {id:'jp_q',name:'일본 FA컵 예선 (4부·지역·대학)',conf:'JPN',leagues:['jpfl','jp5','jp5_hok','jp5_toh','jp5_hsn','jp5_tok','jp5_kns','jp5_chg','jp5_shk','jp5_kyu','jpuni'],dates:['02-25','03-18','04-08','04-29','05-15']},
+ {id:'jp_q_jfl',name:'일본 4부 예선컵 (JFL)',conf:'JPN',leagues:['jpfl'],dates:['02-15','03-01','03-15','03-29']},
+ {id:'jp_q_kan',name:'일본 5부 간토 지역컵',conf:'JPN',leagues:['jp5'],dates:['02-15','03-01','03-15','03-29']},
+ {id:'jp_q_hok',name:'일본 5부 홋카이도 지역컵',conf:'JPN',leagues:['jp5_hok'],dates:['02-15','03-01','03-15','03-29']},
+ {id:'jp_q_toh',name:'일본 5부 도호쿠 지역컵',conf:'JPN',leagues:['jp5_toh'],dates:['02-15','03-01','03-15','03-29']},
+ {id:'jp_q_hsn',name:'일본 5부 호쿠신 지역컵',conf:'JPN',leagues:['jp5_hsn'],dates:['02-15','03-01','03-15','03-29']},
+ {id:'jp_q_tok',name:'일본 5부 도카이 지역컵',conf:'JPN',leagues:['jp5_tok'],dates:['02-15','03-01','03-15','03-29']},
+ {id:'jp_q_kns',name:'일본 5부 간사이 지역컵',conf:'JPN',leagues:['jp5_kns'],dates:['02-15','03-01','03-15','03-29']},
+ {id:'jp_q_chg',name:'일본 5부 주고쿠 지역컵',conf:'JPN',leagues:['jp5_chg'],dates:['02-15','03-01','03-15','03-29']},
+ {id:'jp_q_shk',name:'일본 5부 시코쿠 지역컵',conf:'JPN',leagues:['jp5_shk'],dates:['02-15','03-01','03-15','03-29']},
+ {id:'jp_q_kyu',name:'일본 5부 규슈 지역컵',conf:'JPN',leagues:['jp5_kyu'],dates:['02-15','03-01','03-15','03-29']},
+ {id:'jp_q_uni',name:'일본 대학 예선컵',conf:'JPN',leagues:['jpuni'],dates:['02-15','03-01','03-15','03-29']},
  {id:'eng',name:'잉글랜드 FA컵',conf:'EUR',leagues:['eng1','eng2','eng3','eng4']},
  {id:'eng_lc',name:'잉글랜드 리그컵',conf:'EUR',leagues:['eng1','eng2','eng3','eng4'],dates:['01-15','02-26','08-27','09-25','10-30']},
  {id:'eng_tr',name:'잉글랜드 하부 리그컵',conf:'EUR',leagues:['eng3','eng4'],dates:['01-22','02-19','04-06','10-10','11-12']},
@@ -785,6 +805,7 @@ var NATIONAL_CUPS=[
  {id:'hkg',name:'홍콩 FA컵',conf:'ASI',leagues:['hkg1']},
  {id:'mac',name:'마카오 엘리트 컵',conf:'ASI',leagues:['mac1']},
  {id:'mdv',name:'몰디브 FA컵',conf:'ASI',leagues:['mdv1']},
+ {id:'twn',name:'대만 FA컵',conf:'ASI',leagues:['twn1','twn2']},
  {id:'mng',name:'몽골 FA컵',conf:'ASI',leagues:['mng1','mng2']},
  {id:'myn',name:'미얀마 내셔널컵',conf:'ASI',leagues:['myn1']},
  {id:'gum',name:'괌 FA컵',conf:'ASI',leagues:['gum1']},
@@ -820,5 +841,6 @@ var PO_DEFS=[
  {id:'po_fra23',name:'프2↔프3 승강 PO',upper:'fra2',lower:'fra3',type:'ladder_updown',uIdx:[-3],lIdx:[2, 3, 4],autumn:true},
  {id:'po_ned12',name:'네1↔네2 승강 PO',upper:'ned1',lower:'ned2',type:'ladder_updown',uIdx:[-3],lIdx:[2, 3, 4, 5],autumn:true},
  {id:'po_sco12',name:'스코1↔스코2 승강 PO',upper:'sco1',lower:'sco2',type:'ladder_updown',uIdx:[-2],lIdx:[1, 2, 3],autumn:true},
+ {id:'po_twn12',name:'대만1↔대만2 승강 PO',upper:'twn1',lower:'twn2',type:'updown',uIdx:[-2],lIdx:[1],autumn:false}
 ];
 

@@ -71,7 +71,7 @@ function houseFor(type,o){
   if(type==='performance'||type==='hattrick') return r<0.45?'mag':(r<0.8?'tab':'straight');
   if(type==='roundup'||type==='award') return r<0.7?'mag':(r<0.9?'straight':'tab');
   if(type==='sign') return r<0.4?'qa':(r<0.72?'column':'straight');
-  if(type==='season'||type==='acl'||type==='winter') return r<0.55?'wire':'straight';
+  if(type==='season'||type==='acl'||type==='winter'||type==='playoff'||type==='playoff_detail'||type==='relegation') return r<0.55?'wire':'straight';
   if(type==='need') return r<0.55?'tab':(r<0.85?'straight':'gossip');
   if(type==='captain') return r<0.6?'straight':'tab';
   if(type==='feature') return 'column';
@@ -528,8 +528,35 @@ function buildArticle(type,o){
     for(i=0;i<(o.lines||[]).length;i++) pLines.push('· '+o.lines[i]);
     if(!pLines.length) return null;
     return mkArt({type:'season',cls:'broad',media:MEDIA[by.media].name,mast:MEDIA[by.media].tag,reporter:by.name,
-      kicker:'승강 플레이오프',headline:(o.autumn?'유럽':'한국·일본')+' 승강 플레이오프 최종 결과 확정',deck:'승격·잔류·강등 운명 갈렸다',
+      kicker:'승강 플레이오프',headline:(o.autumn?'추춘제':'춘추제')+' 승강 플레이오프 최종 결과 확정',deck:'승격·잔류·강등 운명 갈렸다',
       paras:pLines,seal:'에이전트'});
+  }
+  if(type==='playoff_detail'){
+    by=bylineFor(['ksports','daily']);
+    var pdName=o.name||'승강 플레이오프';
+    var pdSum=o.summary||'치열한 승강 플레이오프가 막을 내렸다.';
+    var pdParas=[pdSum];
+    for(i=0;i<(o.tieLines||[]).length;i++) pdParas.push('· '+o.tieLines[i]);
+    if(o.playerNote) pdParas.push(o.playerNote);
+    return mkArt({type:'season',cls:'broad',media:MEDIA[by.media].name,mast:MEDIA[by.media].tag,reporter:by.name,
+      kicker:'승강 PO 결산',headline:o.headline||(pdName+' 결과 확정'),deck:o.deck||'승격과 잔류를 가른 단판·홈앤드어웨이 혈투',
+      paras:pdParas,league:o.league,clubId:o.clubId,playerId:o.playerId,seal:'에이전트'});
+  }
+  if(type==='relegation'){
+    by=bylineFor(['ksports','daily']);
+    var rcClub=CLUBS[o.clubId];
+    var rcLg=LEAGUES[o.league];
+    if(!rcClub||!rcLg) return null;
+    var rParas=[
+      rcLg.name+' 막판 순위 경쟁이 불붙고 있다. 현재 '+o.rank+'위('+o.pts+'점)에 머문 '+rcClub.name+particle(rcClub.name,'eun')+' 잔여 '+o.rem+'경기를 앞두고 '+(o.zoneLabel||'강등권')+' 위기에 놓였다.',
+      (o.gap<=0?'잔류 마지노선과 승점이 같거나 앞선 살얼음판 승부가 이어지고 있으며, ':'잔류 안전권과는 승점 '+o.gap+'점 차로, ')+'남은 일정 결과에 따라 다음 시즌 소속 리그가 바뀔 수 있다.'
+    ];
+    if(o.playerName) rParas.push('우리 에이전시 소속 '+o.playerName+' 역시 팀 잔류를 위해 막판 총력전에 나선 상태다.');
+    return mkArt({type:'season',cls:'broad',media:MEDIA[by.media].name,mast:MEDIA[by.media].tag,reporter:by.name,
+      kicker:'강등권 혈투',
+      headline:rcClub.name+', '+rcLg.name+' '+o.rank+'위 추락… 잔여 '+o.rem+'경기 강등 위기',
+      deck:'잔류 마지노선과 승점 '+Math.max(0,o.gap)+'점 차 · 막판 생존 경쟁',
+      paras:rParas,league:o.league,clubId:o.clubId,playerId:o.playerId});
   }
   if(type==='rumor'){
     var rp=findPlayer(o.playerId), rc=o.clubId?CLUBS[o.clubId]:null;

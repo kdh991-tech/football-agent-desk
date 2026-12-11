@@ -287,6 +287,12 @@ function playerRow(p){
   var relRk=p.clubId?clubLeagueRank(p.clubId):null;
   var relBadge=(relRk&&relRk.inRel)?' <span style="background:#7f1d1d;color:#fecaca;padding:1px 5px;border-radius:4px;font-size:10px;font-weight:700">⚠️강등권 '+relRk.rank+'위</span>':'';
   var remLine=p.clubId?clubRemGamesLine(p.clubId):'';
+  var ovrArr='';
+  if(p.ovrChg&&p.ovrChg.at&&diffDays(p.ovrChg.at,G.date)<=90){
+    ovrArr=p.ovrChg.dir>0
+      ?'<span style="color:#10b981;font-size:10px;margin-left:2px">▲</span>'
+      :'<span style="color:#ef4444;font-size:10px;margin-left:2px">▼</span>';
+  }
   return '<button class="prow" data-act="popen" data-id="'+p.id+'">'+
     '<span class="'+av+'">'+ini+'</span>'+
     '<span class="prow-main" style="min-width:0">'+
@@ -295,7 +301,7 @@ function playerRow(p){
         (remLine?'<br>'+esc(remLine):'')+
         (clubTerm?'<br>'+esc(clubTerm):'')+(p.agUntil?'<br>에이전시 전속 ~'+dDot(p.agUntil):'')+'</span>'+
     '</span>'+
-    '<span class="prow-r" style="flex-shrink:0">'+statusTag(p.status)+agencyTag(p)+'<span class="prow-stat">'+(p.s.rn?avgRating(p):'–')+'<span>평점</span></span></span>'+
+    '<span class="prow-r" style="flex-shrink:0">'+statusTag(p.status)+agencyTag(p)+'<span class="prow-stat" style="color:var(--field)">'+p.ovr+ovrArr+'<span>OVR</span></span><span class="prow-stat">'+(p.s.rn?avgRating(p):'–')+'<span>평점</span></span></span>'+
   '</button>';
 }
 function viewRoster(){
@@ -606,11 +612,19 @@ function viewLeague(){
   if(LEAGUES[lg].down) legParts.push('빨강 = 직행 강등 (하위 '+LEAGUES[lg].down+'팀)');
   legParts.push('노란 점 = 우리 선수 소속');
   html+='<div class="hint" style="margin-top:7px">'+legParts.join(' · ')+'</div>';
-  if(G.playoffs){
+  var poSrc=null;
+  if(viewYr){
+    var pPoKey=isAutumnLeague(lg)?('aut_'+viewYr):String(viewYr);
+    if(G.prevPlayoffs&&G.prevPlayoffs[pPoKey]) poSrc=G.prevPlayoffs[pPoKey];
+    else if(viewYr===G.season-1&&G.playoffs&&st.round<rounds) poSrc=G.playoffs;
+  } else if(G.playoffs&&st.round>=rounds){
+    poSrc=G.playoffs;
+  }
+  if(poSrc){
     var relPos=[], pk3;
-    for(pk3 in G.playoffs){
-      if(!has(G.playoffs,pk3)) continue;
-      var poObj=G.playoffs[pk3];
+    for(pk3 in poSrc){
+      if(!has(poSrc,pk3)) continue;
+      var poObj=poSrc[pk3];
       if(poObj.upper===lg||poObj.lower===lg||(poObj.lowers&&poObj.lowers.indexOf(lg)>=0)) relPos.push(poObj);
     }
     if(relPos.length){
@@ -641,11 +655,30 @@ function viewLeague(){
   /* cups */
   function cupStageLabel(cup){
     if(cup.winner) return '우승 '+CLUBS[cup.winner].name;
+    if(cup.pendingQual&&(!cup.alive||!cup.alive.length)) return '예선 진행 중';
     var n=cup.alive.length;
     return n===2?'결승':(n<=4?'4강':(n<=8?'8강':(n<=16?'16강':'32강')));
   }
+  function cupPrizeText(cupId){
+    if(/_q$|_q_/.test(cupId)) return '우승 시 일본 FA컵 본선 진출';
+    if(/_(lc|tr|ch)$/.test(cupId)) return '';
+    var nc=null, ci2, csi2;
+    for(ci2=0;ci2<NATIONAL_CUPS.length;ci2++){ if(NATIONAL_CUPS[ci2].id===cupId){ nc=NATIONAL_CUPS[ci2]; break; } }
+    if(!nc||!nc.leagues||!nc.leagues.length||typeof CONTINENTALS==='undefined') return '';
+    var topLg=nc.leagues[0];
+    for(ci2=0;ci2<CONTINENTALS.length;ci2++){
+      var cdef=CONTINENTALS[ci2];
+      if(!cdef.allowCup && ['uel','uecl','acl2','acgl','concacaf','caf','lib'].indexOf(cdef.id)<0) continue;
+      for(csi2=0;csi2<(cdef.slots||[]).length;csi2++){
+        if(cdef.slots[csi2][0]===topLg && cdef.slots[csi2][1]>0) return '우승 시 '+cdef.name+' 진출';
+      }
+    }
+    return '';
+  }
   function cupBoxHtml(cup){
-    var out='<div class="cupbox"><h4><span>'+esc(cup.name)+'</span><span class="tag'+(cup.winner?' tag-gold':'')+'">'+esc(cupStageLabel(cup))+'</span></h4>';
+    var prize=cupPrizeText(cup.id);
+    var out='<div class="cupbox"><h4><span>'+esc(cup.name)+'</span><span class="tag'+(cup.winner?' tag-gold':'')+'">'+esc(cupStageLabel(cup))+'</span></h4>'+
+      (prize?'<div style="font-size:10.5px;color:var(--muted);margin:-2px 0 6px">🏆 '+esc(prize)+'</div>':'');
     var myLines=[], pi, mp;
     for(pi=0;pi<G.players.length;pi++){
       mp=G.players[pi];
@@ -667,11 +700,15 @@ function viewLeague(){
     }
     if(myLines.length) out+='<div class="alive" style="margin-bottom:5px">'+myLines.join(' ')+'</div>';
     if(!cup.winner){
+      if(cup.pendingQual&&(!cup.alive||!cup.alive.length)){
+        out+='<div class="hint">지역·4부·대학 예선컵 우승팀 확정 후 본선 32강 대진이 편성됩니다.</div>';
+      } else {
       var show=cup.alive.slice(0,8);
       out+='<div class="alive">'+cup.alive.length+'팀 남음 · '+show.map(function(c){
         var hasMine=playersAt(c).length>0;
         return '<span class="tag'+(hasMine?' tag-gold':'')+'">'+esc(CLUBS[c].name)+'</span>';
       }).join('')+(cup.alive.length>8?'<span class="tag">+'+(cup.alive.length-8)+'</span>':'')+'</div>';
+      }
     } else out+='<div class="hint">'+esc(cup.name)+' 우승 — '+esc(CLUBS[cup.winner].name)+'</div>';
     if(cup.results&&cup.results.length){
       var rRows='';
@@ -687,13 +724,14 @@ function viewLeague(){
     return out+'</div>';
   }
   var curNat=lg.replace(/[0-9]+$/,'').replace(/(uni|hs|fl|mls|cpl|nasl|2n|2s|3a|3b|3c)$/,'');
-  if(lg==='jpfl') curNat='jp';
+  if(lg==='jpfl'||lg==='jpuni'||lg.indexOf('jp5')===0) curNat='jp';
   html+='<section class="sec"><div class="sec-hd"><h2>국내 컵 대회</h2><span class="more">'+NATIONAL_CUPS.length+'개 대회</span></div>';
   var curCups=[], otherCupsHtml='';
   for(i=0;i<NATIONAL_CUPS.length;i++){
     var nc=NATIONAL_CUPS[i], cup=G.cup[nc.id];
     if(!cup) continue;
-    var isCur=(nc.leagues&&nc.leagues.indexOf(lg)>=0)||nc.id===curNat||nc.id.indexOf(curNat+'_')===0;
+    var isJpSub=/^jp_q_/.test(nc.id);
+    var isCur=(nc.leagues&&nc.leagues.indexOf(lg)>=0)||nc.id===curNat||(!isJpSub&&nc.id.indexOf(curNat+'_')===0);
     if(isCur){ curCups.push(cup); html+=cupBoxHtml(cup); }
     else otherCupsHtml+=cupBoxHtml(cup);
   }
@@ -794,8 +832,11 @@ function contBoxHtml(def,br,compact){
       mine=playersAt(cid).length>0;
       if(mine) mineRank=k;
       zone=(k<d)?' lp-d':(po&&k<d+16?' lp-p':' lp-o');
+      var cLgId=leagueOfClub(cid)||(CLUBS[cid]?CLUBS[cid].league:null);
+      var cLgObj=cLgId&&LEAGUES[cLgId]?LEAGUES[cLgId]:null;
+      var cNatTxt=cLgObj?cLgObj.name.replace(/\s*리그.*$/,''):'';
       rows+='<tr class="'+(mine?'me':'')+zone+'"><td>'+(k+1)+'</td>'+
-        '<td class="tm">'+(mine?'<span class="dot"></span>':'')+esc(CLUBS[cid]?CLUBS[cid].name:cid)+'</td>'+
+        '<td class="tm">'+(mine?'<span class="dot"></span>':'')+esc(CLUBS[cid]?CLUBS[cid].name:cid)+(cNatTxt?' <span style="font-size:10px;color:var(--muted);font-weight:400">'+esc(cNatTxt)+'</span>':'')+'</td>'+
         '<td>'+rw[0]+'</td><td>'+rw[1]+'</td><td>'+rw[2]+'</td><td>'+rw[3]+'</td>'+
         '<td>'+((rw[4]-rw[5])>0?'+':'')+(rw[4]-rw[5])+'</td><td><b>'+(rw[1]*3+rw[2])+'</b></td></tr>';
     }
@@ -976,7 +1017,7 @@ function histBlock(p,title){
     }
     var statTxt=isGK?(st.cs+'무실점/'+st.sv+'선방'):(st.goals+'/'+st.asts);
     rows+='<tr'+(cur?' class="cur"':'')+'>'+
-      '<td class="hy">'+esc(h.years||histYearsOf(h))+'</td>'+
+      '<td class="hy">'+esc(h.years||histYearsOf(h)).replace('~','~<wbr>')+'</td>'+
       '<td class="hc"><b>'+esc(h.club)+'</b>'+(h.league?' <span class="hlg hlg-btn" data-act="hlg" data-id="'+esc(h.league)+'" data-club="'+esc(h.club)+'" title="리그 정보·순위 보기">'+esc(histLeagueMeta(h.league,h.club))+'</span>':'')+awHtml+'</td>'+
       '<td class="hs">'+(st.apps?(st.apps+' <small>('+statTxt+')</small>'):'<i>—</i>')+'</td>'+
       '<td class="hr">'+histReasonTag(h.reason,cur)+(h.fee?'<span class="hfee">'+wonS(h.fee)+'</span>':'')+'</td>'+
@@ -1140,7 +1181,7 @@ function sheetPlayer(id){
     h+='<div class="kv"><span class="k">부상 이력</span><span class="v" style="font-weight:600;font-size:11.5px;max-width:64%">'+p.injHistory.slice(-3).map(function(x){return x.y+'년 '+x.d+'일';}).join(' · ')+'</span></div>';
   }
   var tenD=clubTenureInfo(p);
-  if(tenD) h+='<div class="kv"><span class="k">현 소속 재직</span><span class="v">'+tenD.fy+'년 입단 · '+tenD.yrs+'년차</span></div>';
+  if(tenD) h+='<div class="kv"><span class="k">현 소속 재직</span><span class="v">'+(p.joinedAt?dDot(p.joinedAt):(tenD.fy+'년'))+' 입단 · '+tenD.yrs+'년차</span></div>';
   var pcEnd=contractEndOf(p), pRemD=pcEnd?diffDays(G.date,pcEnd):0;
   var pRemStr=!pcEnd?'계약 없음':(pRemD<=0?'만료 임박':(pRemD>=365?Math.floor(pRemD/365)+'년'+(Math.floor((pRemD%365)/30)>0?' '+Math.floor((pRemD%365)/30)+'개월':''):Math.max(1,Math.round(pRemD/30))+'개월'));
   h+='<div class="kv"><span class="k">계약 기간</span><span class="v">'+(p.clubId?(pcEnd?dDot(pcEnd)+'까지 ('+(isAutumnClub(p.clubId)?'추춘제':'춘추제')+') · 잔여 '+pRemStr:'계약 없음'):'FA (자유계약)')+'</span></div>';  h+='<div class="kv"><span class="k">에이전시 전속 계약</span><span class="v">'+(p.agUntil?dDot(p.agUntil)+'까지 · '+(agencyLeft(p)>=0?'D-'+agencyLeft(p):'만료'):'—')+'</span></div>';

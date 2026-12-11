@@ -1985,9 +1985,28 @@ function contMarkUsed(br,used){
   for(var i=0;i<br.teams.length;i++) used[br.teams[i]]=1;
   return used;
 }
+var CONT_TITLE_SEEDS={
+  ucl:['ucl','uel'],
+  uel:['uecl'],
+  acle:['acle','acl2'],
+  acl2:['acgl'],
+  concacaf:['concacaf'],
+  caf:['caf'],
+  lib:['lib']
+};
 function buildContEdition(def,dates,usedTeams){
   var si,lg,n,pool,picked,teams=[],j,cand,guard=0,si2=0,i;
   var size=contSize(def), used=usedTeams||{};
+  var seedIds=CONT_TITLE_SEEDS[def.id]||[];
+  if(G.prevContWinners){
+    for(i=0;i<seedIds.length&&teams.length<size;i++){
+      var scid=G.prevContWinners[seedIds[i]];
+      if(scid&&CLUBS[scid]&&!used[scid]&&teams.indexOf(scid)<0){
+        teams.push(scid);
+        used[scid]=1;
+      }
+    }
+  }
   for(si=0;si<def.slots.length&&teams.length<size;si++){
     lg=def.slots[si][0]; n=def.slots[si][1];
     if(!n||!G.members[lg]) continue;
@@ -3294,7 +3313,10 @@ function simContRound(br){
   else simContKnockoutRound(br);
 }
 function awardContWinner(br){
-  if(!br||!br.winner||br.awarded) return;
+  if(!br||!br.winner) return;
+  if(!G.prevContWinners) G.prevContWinners={};
+  G.prevContWinners[br.id]=br.winner;
+  if(br.awarded) return;
   br.awarded=1;
   addFeed('🌏',br.name+' 우승 — '+CLUBS[br.winner].name);
   G.trophies.push({year:G.season,comp:br.name,club:br.winner});

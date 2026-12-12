@@ -1277,6 +1277,16 @@ function genCareer(o,year){
     if(i===n-1) tiers.push(clamp(curTier,1,4));
     else tiers.push(clamp(Math.round(startTier+(curTier-startTier)*(i/(n-1))),1,4));
   }
+  var abroadIdx=-1, abroadReg=null;
+  if(n>=2){
+    if(nat==='KR'&&ovr>=68&&chance(0.14)){
+      abroadReg=(ovr>=76&&chance(0.55))?'eur':pick(['jp','asia','eur']);
+      abroadIdx=(n>=3)?ri(1,n-1):(fa?1:0);
+    } else if(home!=='eur'&&ovr>=74&&chance(0.15)){
+      abroadReg='eur';
+      abroadIdx=(n>=3)?ri(1,n-1):(fa?1:0);
+    }
+  }
   var y0=proStart;
   for(i=0;i<n;i++){
     len=lens[i]; fy=y0; y0=fy+len; isCur=(i===n-1); yrs=len;
@@ -1286,6 +1296,7 @@ function genCareer(o,year){
       continue;
     }
     var reg=(isCur&&region)?region:((nat==='KR')?'kr':home);
+    if(i===abroadIdx&&abroadReg&&!(isCur&&fa&&region==='kr'&&nat!=='KR')) reg=abroadReg;
     c=histPickClub(histLeaguesIn(reg,tiers[i]),avoid);
     if(!c&&nat==='BR'&&tiers[i]>=2) c=histPickExtraClub('BR',tiers[i],avoid);
     if(!c&&region&&region!==reg) c=histPickClub(histLeaguesIn(region,tiers[i]),avoid);

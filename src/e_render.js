@@ -639,35 +639,87 @@ function viewLeague(){
   } else if(G.playoffs&&st.round>=rounds){
     poSrc=G.playoffs;
   }
+  var relPos=[], seenPo={}, pk3;
   if(poSrc){
-    var relPos=[], pk3;
     for(pk3 in poSrc){
       if(!has(poSrc,pk3)) continue;
       var poObj=poSrc[pk3];
-      if(poObj.upper===lg||poObj.lower===lg||(poObj.lowers&&poObj.lowers.indexOf(lg)>=0)) relPos.push(poObj);
+      if(poObj.upper===lg||poObj.lower===lg||(poObj.lowers&&poObj.lowers.indexOf(lg)>=0)){
+        relPos.push(poObj);
+        seenPo[poObj.id||pk3]=1;
+      }
     }
-    if(relPos.length){
-      html+='<div class="cupbox" style="margin-top:8px"><h4><span>⚔️ 승강 플레이오프 결과</span><span class="tag tag-gold">'+relPos.length+'개</span></h4>';
-      for(var rpi=0;rpi<relPos.length;rpi++){
-        var rp=relPos[rpi];
-        html+='<div style="margin-top:6px;padding-top:6px;border-top:1px solid var(--line)">'+
-          '<div style="font-size:12px;font-weight:700;margin-bottom:3px">'+esc(rp.name)+'</div>';
-        for(var rri=0;rri<(rp.rounds||[]).length;rri++){
-          var rnd=rp.rounds[rri];
-          for(var rti=0;rti<(rnd.ties||[]).length;rti++){
-            var t=rnd.ties[rti];
-            html+='<div style="font-size:11px;color:var(--muted);line-height:1.5">['+esc(rnd.label)+'] '+
-              esc(CLUBS[t.h].name)+' <b>'+t.ga+':'+t.gb+'</b> '+esc(CLUBS[t.a].name)+
-              ' → <b style="color:var(--text)">'+esc(CLUBS[t.winner].name)+'</b>'+(t.pk?' ('+esc(t.pk)+')':'')+'</div>';
+  }
+  /* 패치 이전 세이브 등 prevPlayoffs에 PO 기록이 빠진 과거 시즌은 순위표+다음 시즌 소속 구단으로 승격·강등·잔류 역추적 */
+  if(viewYr&&typeof PO_DEFS!=='undefined'&&G.prevTables){
+    var ptCur=(lgIsAut&&G.prevTables['aut_'+viewYr])?G.prevTables['aut_'+viewYr]:G.prevTables[viewYr];
+    var nxtYr=viewYr+1;
+    var ptNxt=(lgIsAut&&G.prevTables['aut_'+nxtYr])?G.prevTables['aut_'+nxtYr]:(G.prevTables[nxtYr]||null);
+    function nextLgIds(lid){
+      if(ptNxt&&ptNxt[lid]&&ptNxt[lid].ids) return ptNxt[lid].ids;
+      return G.members&&G.members[lid]?G.members[lid]:[];
+    }
+    if(ptCur){
+      for(var pdi2=0;pdi2<PO_DEFS.length;pdi2++){
+        var pd2=PO_DEFS[pdi2];
+        if(seenPo[pd2.id]) continue;
+        if(!(pd2.upper===lg||pd2.lower===lg||(pd2.lowers&&pd2.lowers.indexOf(lg)>=0))) continue;
+        var uIds2=ptCur[pd2.upper]&&ptCur[pd2.upper].ids?ptCur[pd2.upper].ids:null;
+        var lIds2=ptCur[pd2.lower]&&ptCur[pd2.lower].ids?ptCur[pd2.lower].ids:null;
+        if(!uIds2||!lIds2) continue;
+        var nxtUp=nextLgIds(pd2.upper), nxtLo=nextLgIds(pd2.lower);
+        var eligL=lIds2.filter(function(cid){ return canPromoteTo(cid,pd2.upper); });
+        var parts=[], rProm=[], rRel=[], rStay=[];
+        if(pd2.lIdx){
+          for(var li3=0;li3<pd2.lIdx.length;li3++){
+            var lc3=eligL[pd2.lIdx[li3]];
+            if(lc3&&CLUBS[lc3]){
+              parts.push(lc3);
+              if(nxtUp.indexOf(lc3)>=0) rProm.push(lc3);
+            }
           }
         }
-        if(rp.promoted&&rp.promoted.length) html+='<div style="font-size:11px;color:#4ade80;margin-top:2px">▲ 승격: '+rp.promoted.map(function(c){return esc(CLUBS[c].name);}).join(', ')+'</div>';
-        if(rp.relegated&&rp.relegated.length) html+='<div style="font-size:11px;color:#f87171">▼ 강등: '+rp.relegated.map(function(c){return esc(CLUBS[c].name);}).join(', ')+'</div>';
-        if(rp.stayed&&rp.stayed.length) html+='<div style="font-size:11px;color:var(--muted)">● 잔류: '+rp.stayed.map(function(c){return esc(CLUBS[c].name);}).join(', ')+'</div>';
-        html+='</div>';
+        if(pd2.uIdx){
+          for(var ui3=0;ui3<pd2.uIdx.length;ui3++){
+            var uPos=pd2.uIdx[ui3]<0?uIds2.length+pd2.uIdx[ui3]:pd2.uIdx[ui3];
+            var uc3=uIds2[uPos];
+            if(uc3&&CLUBS[uc3]){
+              parts.push(uc3);
+              if(nxtUp.indexOf(uc3)>=0) rStay.push(uc3);
+              else if(nxtLo.indexOf(uc3)>=0||rProm.length) rRel.push(uc3);
+            }
+          }
+        }
+        if(parts.length&&(rProm.length||rRel.length||rStay.length)){
+          relPos.push({id:pd2.id,name:pd2.name,rounds:[],participants:parts,promoted:rProm,relegated:rRel,stayed:rStay,inferred:true});
+        }
       }
+    }
+  }
+  if(relPos.length){
+    html+='<div class="cupbox" style="margin-top:8px"><h4><span>⚔️ 승강 플레이오프 결과</span><span class="tag tag-gold">'+relPos.length+'개</span></h4>';
+    for(var rpi=0;rpi<relPos.length;rpi++){
+      var rp=relPos[rpi];
+      html+='<div style="margin-top:6px;padding-top:6px;border-top:1px solid var(--line)">'+
+        '<div style="font-size:12px;font-weight:700;margin-bottom:3px">'+esc(rp.name)+'</div>';
+      if(rp.inferred&&rp.participants&&rp.participants.length){
+        html+='<div style="font-size:11px;color:var(--muted);line-height:1.5">참가: '+rp.participants.map(function(c){return esc(CLUBS[c].name);}).join(', ')+'</div>';
+      }
+      for(var rri=0;rri<(rp.rounds||[]).length;rri++){
+        var rnd=rp.rounds[rri];
+        for(var rti=0;rti<(rnd.ties||[]).length;rti++){
+          var t=rnd.ties[rti];
+          html+='<div style="font-size:11px;color:var(--muted);line-height:1.5">['+esc(rnd.label)+'] '+
+            esc(CLUBS[t.h].name)+' <b>'+t.ga+':'+t.gb+'</b> '+esc(CLUBS[t.a].name)+
+            ' → <b style="color:var(--text)">'+esc(CLUBS[t.winner].name)+'</b>'+(t.pk?' ('+esc(t.pk)+')':'')+'</div>';
+        }
+      }
+      if(rp.promoted&&rp.promoted.length) html+='<div style="font-size:11px;color:#4ade80;margin-top:2px">▲ 승격: '+rp.promoted.map(function(c){return esc(CLUBS[c].name);}).join(', ')+'</div>';
+      if(rp.relegated&&rp.relegated.length) html+='<div style="font-size:11px;color:#f87171">▼ 강등: '+rp.relegated.map(function(c){return esc(CLUBS[c].name);}).join(', ')+'</div>';
+      if(rp.stayed&&rp.stayed.length) html+='<div style="font-size:11px;color:var(--muted)">● 잔류: '+rp.stayed.map(function(c){return esc(CLUBS[c].name);}).join(', ')+'</div>';
       html+='</div>';
     }
+    html+='</div>';
   }
   html+='</section>';
 

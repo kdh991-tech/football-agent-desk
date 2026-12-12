@@ -211,8 +211,8 @@ function rosterGroups(){
   var g={}, order=[], i, p, key;
   for(i=0;i<G.players.length;i++){
     p=G.players[i];
-    key=p.clubId?(p.clubId+(p.loanFrom?'_L':'')):'FA';
-    if(!g[key]){ g[key]={key:key,clubId:p.clubId,loan:!!p.loanFrom,players:[]}; order.push(key); }
+    key=p.clubId||'FA';
+    if(!g[key]){ g[key]={key:key,clubId:p.clubId,players:[]}; order.push(key); }
     g[key].players.push(p);
   }
   order.sort(function(a,b){
@@ -221,14 +221,13 @@ function rosterGroups(){
     if(!B.clubId) return -1;
     var ta=CLUBS[A.clubId].tier, tb=CLUBS[B.clubId].tier;
     if(ta!==tb) return ta-tb;
-    if(A.loan!==B.loan) return A.loan?1:-1;
     return CLUBS[A.clubId].name.localeCompare(CLUBS[B.clubId].name);
   });
   return order.map(function(k){return g[k];});
 }
 function groupTitle(gr){
   if(!gr.clubId) return 'FA (자유계약)';
-  return leagueLabel(gr.clubId)+' '+CLUBS[gr.clubId].name+(gr.loan?' 임대':'');
+  return leagueLabel(gr.clubId)+' '+CLUBS[gr.clubId].name;
 }
 function clubTenureInfo(p){
   if(!p||!p.clubId) return null;
@@ -296,7 +295,7 @@ function playerRow(p){
   return '<button class="prow" data-act="popen" data-id="'+p.id+'">'+
     '<span class="'+av+'">'+ini+'</span>'+
     '<span class="prow-main" style="min-width:0">'+
-      '<span class="prow-name">'+esc(p.name)+' <span style="font-weight:600;color:var(--muted);font-size:11.5px">('+esc(pMeta(p))+')'+loan+'</span>'+relBadge+'</span>'+
+      '<span class="prow-name">'+esc(p.name)+(p.loanFrom?' <span class="tag tag-gold" style="font-size:9.5px;padding:0 4px;vertical-align:1px">임대</span>':'')+' <span style="font-weight:600;color:var(--muted);font-size:11.5px">('+esc(pMeta(p))+')'+loan+'</span>'+relBadge+'</span>'+
       '<span class="prow-sub" style="white-space:normal;line-height:1.4">'+(p.clubId?esc(leagueLabel(p.clubId)):'자유계약 신분')+' · '+p.s.app+'경기 '+(p.pos==='GK'?((p.s.cs||0)+'무실점 '+(p.s.sv||0)+'선방'):(p.s.goal+'골 '+p.s.ast+'도움'))+
         (remLine?'<br>'+esc(remLine):'')+
         (clubTerm?'<br>'+esc(clubTerm):'')+(p.agUntil?'<br>에이전시 전속 ~'+dDot(p.agUntil):'')+'</span>'+
@@ -317,7 +316,7 @@ function viewRoster(){
     html+='<div class="clubblock"><div class="clubhead"><div class="ch-l">'+
       '<div class="ch-name">'+esc(groupTitle(gr))+'</div>'+
       '<div class="ch-lg">'+esc(gr.clubId?(CLUBS[gr.clubId].conf||'')+' · '+LEAGUES[leagueOfClub(gr.clubId)].short:'자유계약')+'</div></div>'+
-      '<div class="ch-r"><span class="tag">'+gr.players.length+'명</span>'+(gr.loan?'<span class="tag tag-gold">임대</span>':'')+'</div></div>';
+      '<div class="ch-r"><span class="tag">'+gr.players.length+'명</span></div></div>';
     for(var j=0;j<gr.players.length;j++) html+=playerRow(gr.players[j]);
     html+='</div>';
   }
@@ -492,21 +491,40 @@ function viewLeague(){
     }
     html+='</div>';
   }
-  var prevYrs=G.prevTables?Object.keys(G.prevTables).filter(function(k){return /^\d{4}$/.test(k);}).map(Number).sort(function(a,b){return b-a;}):[];
-  if(!prevYrs.length&&G.finalTables&&G.finalTables[lg]&&G.finalTables[lg].length) prevYrs=[G.season-1];
+  var lgIsAut=isAutumnLeague(lg);
+  var prevYrs=[];
+  if(G.prevTables){
+    var ptks=Object.keys(G.prevTables), pti, ptm;
+    for(pti=0;pti<ptks.length;pti++){
+      var ptk=ptks[pti];
+      if(lgIsAut){
+        ptm=ptk.match(/^aut_(\d{4})$/);
+        if(ptm&&G.prevTables[ptk]&&G.prevTables[ptk][lg]&&prevYrs.indexOf(+ptm[1])<0) prevYrs.push(+ptm[1]);
+        else if(/^\d{4}$/.test(ptk)&&G.prevTables[ptk]&&G.prevTables[ptk][lg]&&prevYrs.indexOf(+ptk)<0) prevYrs.push(+ptk);
+      } else if(/^\d{4}$/.test(ptk)&&G.prevTables[ptk]&&G.prevTables[ptk][lg]){
+        prevYrs.push(+ptk);
+      }
+    }
+    prevYrs.sort(function(a,b){return b-a;});
+  }
+  if(!prevYrs.length&&G.finalTables&&G.finalTables[lg]&&G.finalTables[lg].length) prevYrs=[lgIsAut?(+G.date.slice(0,4)-(+G.date.slice(5,7)>=7?0:1)):(G.season-1)];
   var viewYr=UI.lgSeason&&prevYrs.indexOf(UI.lgSeason)>=0?UI.lgSeason:null;
-  var prevEntry=(viewYr&&G.prevTables&&G.prevTables[viewYr])?G.prevTables[viewYr][lg]:null;
+  var prevEntry=null;
+  if(viewYr&&G.prevTables){
+    prevEntry=(lgIsAut&&G.prevTables['aut_'+viewYr]&&G.prevTables['aut_'+viewYr][lg])?G.prevTables['aut_'+viewYr][lg]:(G.prevTables[viewYr]?G.prevTables[viewYr][lg]:null);
+  }
   var showIds=viewYr?(prevEntry?prevEntry.ids:(G.finalTables&&G.finalTables[lg]?G.finalTables[lg]:[])):ids;
   var showTbl=viewYr?(prevEntry?prevEntry.tbl:null):st.table;
+  function seaLabel(yr){ return lgIsAut?(yr+'-'+String(yr+1).slice(-2)):String(yr); }
   html+='<section class="sec"><div class="card" style="margin-bottom:9px;padding:9px 11px;display:flex;justify-content:space-between;align-items:center">'+
     '<div><div class="ch-name" style="font-size:13px">'+esc(LEAGUES[lg].name)+'</div>'+
-    '<div class="ch-lg">'+showIds.length+'개 구단 · '+(viewYr?(viewYr+' 시즌 최종 순위'):(st.round>=rounds?'시즌 종료':'R'+(st.round+1)+' / '+rounds+'R'))+'</div></div>'+
-    '<span class="tag '+(viewYr||st.round>=rounds?'tag-gold':'tag-green')+'">'+(viewYr?(viewYr+' FINAL'):(st.round>=rounds?'FINAL':'IN PLAY'))+'</span></div>';
+    '<div class="ch-lg">'+showIds.length+'개 구단 · '+(viewYr?(seaLabel(viewYr)+' 시즌 최종 순위'):(st.round>=rounds?'시즌 종료':'R'+(st.round+1)+' / '+rounds+'R'))+'</div></div>'+
+    '<span class="tag '+(viewYr||st.round>=rounds?'tag-gold':'tag-green')+'">'+(viewYr?(seaLabel(viewYr)+' FINAL'):(st.round>=rounds?'FINAL':'IN PLAY'))+'</span></div>';
   if(prevYrs.length){
     html+='<div class="chips" style="margin-bottom:8px">';
-    html+='<button class="chip'+(!viewYr?' on':'')+'" data-act="lgsea" data-id="cur">'+G.season+' (현재)</button>';
+    html+='<button class="chip'+(!viewYr?' on':'')+'" data-act="lgsea" data-id="cur">'+(lgIsAut?(+G.date.slice(0,4)-(+G.date.slice(5,7)<7?1:0))+'-'+String((+G.date.slice(0,4)-(+G.date.slice(5,7)<7?1:0))+1).slice(-2):G.season)+' (현재)</button>';
     for(var pyi=0;pyi<prevYrs.length;pyi++){
-      html+='<button class="chip'+(viewYr===prevYrs[pyi]?' on':'')+'" data-act="lgsea" data-id="'+prevYrs[pyi]+'">'+prevYrs[pyi]+' 시즌</button>';
+      html+='<button class="chip'+(viewYr===prevYrs[pyi]?' on':'')+'" data-act="lgsea" data-id="'+prevYrs[pyi]+'">'+seaLabel(prevYrs[pyi])+' 시즌</button>';
     }
     html+='</div>';
   }
@@ -614,8 +632,9 @@ function viewLeague(){
   html+='<div class="hint" style="margin-top:7px">'+legParts.join(' · ')+'</div>';
   var poSrc=null;
   if(viewYr){
-    var pPoKey=isAutumnLeague(lg)?('aut_'+viewYr):String(viewYr);
+    var pPoKey=lgIsAut?('aut_'+viewYr):String(viewYr);
     if(G.prevPlayoffs&&G.prevPlayoffs[pPoKey]) poSrc=G.prevPlayoffs[pPoKey];
+    else if(lgIsAut&&G.prevPlayoffs&&G.prevPlayoffs[String(viewYr)]) poSrc=G.prevPlayoffs[String(viewYr)];
     else if(viewYr===G.season-1&&G.playoffs&&st.round<rounds) poSrc=G.playoffs;
   } else if(G.playoffs&&st.round>=rounds){
     poSrc=G.playoffs;
@@ -1012,8 +1031,11 @@ function histBlock(p,title){
     cur=(h.ty===null||h.ty===undefined);
     awHtml='';
     if(h.awards&&h.awards.length){
-      taw+=h.awards.length;
-      awHtml='<div class="hawards">'+h.awards.map(function(aw){ return '<span class="haw">'+esc(aw)+'</span>'; }).join('')+'</div>';
+      var visAw=(st.apps>=5)?h.awards:h.awards.filter(function(aw){ return aw.indexOf('⬆️')===0||aw.indexOf('⬇️')===0; });
+      if(visAw.length){
+        taw+=visAw.length;
+        awHtml='<div class="hawards">'+visAw.map(function(aw){ return '<span class="haw">'+esc(aw)+'</span>'; }).join('')+'</div>';
+      }
     }
     var statTxt=isGK?(st.cs+'무실점/'+st.sv+'선방'):(st.goals+'/'+st.asts);
     rows+='<tr'+(cur?' class="cur"':'')+'>'+
@@ -1275,6 +1297,10 @@ function sheetSignScout(sid){
   var s=null,i;
   for(i=0;i<G.scouts.length;i++) if(G.scouts[i].id===sid) s=G.scouts[i];
   if(!s) return '<div class="sheet">'+sheetBar('전속 계약')+'<div class="empty">명단에 없는 선수입니다.</div></div>';
+  if(!s.history||!s.history.length){
+    s.history=genCareer({nat:s.nat,age:s.age,pos:s.pos,ovr:s.ovr,cid:s.clubId||null,fa:!!s.fa,region:s.region},G.season);
+    save();
+  }
   var y=clamp(UI.agYears||2,1,6), bonus=agencyBonus(s,y), pen=agencyScoutPenalty();
   var pr=clamp(0.34+(s.interest-50)/170+G.agency.rep*0.05+(s.age<=22?0.05:0)-(y-2)*0.035-pen,0.04,0.9);
   var h='<div class="sheet">'+sheetBar('에이전시 전속 계약');
@@ -1436,10 +1462,14 @@ function sheetMail(id){
     h+='<div class="dealbox"><div class="kicker" style="margin-bottom:5px">제시 조건</div>';
     h+='<div class="kv"><span class="k">대상</span><span class="v">'+esc(p?p.name:'-')+'</span></div>';
     h+='<div class="kv"><span class="k">구단</span><span class="v">'+esc(c?c.name:'-')+'</span></div>';
-    if(d.transferFee>0) h+='<div class="kv"><span class="k">이적료</span><span class="v">'+won(d.transferFee)+'</span></div>';
-    else h+='<div class="kv"><span class="k">이적료</span><span class="v">없음 (FA·테스트)</span></div>';
-    h+='<div class="kv"><span class="k">주급</span><span class="v">'+wonW(d.salary)+'</span></div>';
-    h+='<div class="kv"><span class="k">계약 기간</span><span class="v">'+(d.years<1?Math.round(d.years*12)+'개월':d.years+'년')+'</span></div>';
+    if(d.kind==='loan'){
+      h+='<div class="kv"><span class="k">조건</span><span class="v">임대 이적 (원소속팀 주급 승계)</span></div>';
+    } else {
+      if(d.transferFee>0) h+='<div class="kv"><span class="k">이적료</span><span class="v">'+won(d.transferFee)+'</span></div>';
+      else h+='<div class="kv"><span class="k">이적료</span><span class="v">없음 (FA·테스트)</span></div>';
+      h+='<div class="kv"><span class="k">주급</span><span class="v">'+wonW(d.salary)+'</span></div>';
+    }
+    h+='<div class="kv"><span class="k">'+(d.kind==='loan'?'임대 기간':'계약 기간')+'</span><span class="v">'+(d.years<1?Math.round(d.years*12)+'개월':d.years+'년')+'</span></div>';
     h+='<div class="kv"><span class="k">약속 입지</span><span class="v">'+esc(d.role||defaultRoleOf(p,c))+'</span></div>';
     h+='<div class="kv"><span class="k">수수료율</span><span class="v">'+(d.feeRate*100).toFixed(0)+'%</span></div>';
     h+='<div class="kv"><span class="k">예상 수수료</span><span class="v">'+won(Math.round(d.transferFee*0.06+d.salary*d.feeRate))+'</span></div>';
@@ -1499,8 +1529,13 @@ function sheetDeal(id){
   h+='<div class="kv"><span class="k">협상 인내심</span><span class="v">'+Math.round(d.patience)+' / 100</span></div>'+
      '<div style="margin:2px 0 12px"><div class="bar"><i style="width:'+d.patience+'%;background:'+(d.patience>50?'var(--field)':(d.patience<25?'var(--red)':'var(--gold)'))+'"></i></div></div>';
   h+='<div class="hint" style="margin-bottom:10px">구단 성격: '+(d.personality==='강경'?'강경 — 요구를 낮춰야 통합니다. 인내심이 짧습니다.':(d.personality==='급함'?'급함 — 시간이 없습니다. 높은 요구에 바로 반응하지만 금방 지칩니다.':'유연 — 협상 여지가 큽니다. 대화로 풀어가세요.'))+'</div>';
-  h+='<div class="fld"><label>주급 <span id="ndSalaryV" class="mono">'+wonW(d.salary)+'</span></label>'+
-     '<input type="range" id="ndSalary" min="'+sMin+'" max="'+sMax+'" step="10000" value="'+weekOf(d.salary)+'"></div>';
+  if(d.kind==='loan'){
+    h+='<div class="fld"><label>임대 주급 <span class="mono" style="color:var(--muted);font-size:12px">(원 소속팀 계약 유지)</span></label>'+
+       '<input type="range" id="ndSalary" min="'+sMin+'" max="'+sMax+'" step="10000" value="'+weekOf(d.salary)+'" style="display:none"></div>';
+  } else {
+    h+='<div class="fld"><label>주급 <span id="ndSalaryV" class="mono">'+wonW(d.salary)+'</span></label>'+
+       '<input type="range" id="ndSalary" min="'+sMin+'" max="'+sMax+'" step="10000" value="'+weekOf(d.salary)+'"></div>';
+  }
   if(d.baseTransfer>0){
     h+='<div class="fld"><label>이적료 <span id="ndTransferV" class="mono">'+won(d.transferFee)+'</span></label>'+
        '<input type="range" id="ndTransfer" min="'+fMin+'" max="'+fMax+'" step="10000000" value="'+d.transferFee+'"></div>';
@@ -1520,11 +1555,16 @@ function sheetDeal(id){
   h+='</select></div>';
   h+='<div class="fld"><label>에이전시 수수료 <span id="ndFeeV" class="mono">'+(d.fee*100).toFixed(1)+'%</span></label>'+
      '<input type="range" id="ndFee" min="3" max="12" step="0.5" value="'+(d.fee*100)+'"></div>';
-  h+='<div class="fld"><label>옵션</label>'+
-     '<label style="display:flex;gap:7px;align-items:center;font-size:12.5px;margin-bottom:6px;font-weight:600;letter-spacing:0"><input type="checkbox" id="ndBonus" '+(d.options&&d.options.bonus?'checked':'')+' style="width:auto"> 출전 수당</label>'+
-     '<label style="display:flex;gap:7px;align-items:center;font-size:12.5px;margin-bottom:6px;font-weight:600;letter-spacing:0"><input type="checkbox" id="ndBuyout" '+(d.options&&d.options.buyout?'checked':'')+' style="width:auto"> 바이아웃 조항</label>'+
-     '<label style="display:flex;gap:7px;align-items:center;font-size:12.5px;font-weight:600;letter-spacing:0"><input type="checkbox" id="ndRelease" '+(d.options&&d.options.release?'checked':'')+' style="width:auto"> 방출 조항</label></div>';
-  h+='<div class="dealbox" style="margin:6px 0 10px"><div class="kv"><span class="k">구단 최초 제시</span><span class="v">주급 '+wonWS(d.baseSalary)+' · '+(d.baseTransfer>0?wonS(d.baseTransfer)+' 이적료 · ':'')+baseDurTxt+' · '+esc(bRole)+'</span></div>'+
+  if(d.kind!=='loan'){
+    h+='<div class="fld"><label>옵션</label>'+
+       '<label style="display:flex;gap:7px;align-items:center;font-size:12.5px;margin-bottom:6px;font-weight:600;letter-spacing:0"><input type="checkbox" id="ndBonus" '+(d.options&&d.options.bonus?'checked':'')+' style="width:auto"> 출전 수당</label>'+
+       '<label style="display:flex;gap:7px;align-items:center;font-size:12.5px;margin-bottom:6px;font-weight:600;letter-spacing:0"><input type="checkbox" id="ndBuyout" '+(d.options&&d.options.buyout?'checked':'')+' style="width:auto"> 바이아웃 조항</label>'+
+       '<label style="display:flex;gap:7px;align-items:center;font-size:12.5px;font-weight:600;letter-spacing:0"><input type="checkbox" id="ndRelease" '+(d.options&&d.options.release?'checked':'')+' style="width:auto"> 방출 조항</label></div>';
+  }
+  var firstOfferText = d.kind==='loan'
+    ? ('임대 '+baseDurTxt+' · '+esc(bRole)+' (주급·조항 원소속팀 기준)')
+    : ('주급 '+wonWS(d.baseSalary)+' · '+(d.baseTransfer>0?wonS(d.baseTransfer)+' 이적료 · ':'')+baseDurTxt+' · '+esc(bRole));
+  h+='<div class="dealbox" style="margin:6px 0 10px"><div class="kv"><span class="k">구단 최초 제시</span><span class="v">'+firstOfferText+'</span></div>'+
      '<div class="kv"><span class="k">관계도</span><span class="v">'+Math.round(clubTrust(c.id))+' / 100</span></div>'+
      '<div class="kv"><span class="k">예상 성사</span><span class="v" id="dealPreview">—</span></div></div>';
   if(d.note) h+='<div class="hint" style="margin-bottom:10px">'+esc(d.note)+'</div>';
@@ -1539,11 +1579,11 @@ function updateDealPreview(mid){
   var d=m.deal, p=findPlayer(d.playerId), c=CLUBS[d.clubId];
   var sEl=$('ndSalary'), yEl=$('ndYears'), fEl=$('ndFee'), tEl=$('ndTransfer'), rEl=$('ndRole');
   var el=$('dealPreview'); if(!el) return;
-  var ask={salary:sEl?(+sEl.value*52):d.salary, years:yEl?+yEl.value:d.years, fee:(fEl?+fEl.value:d.fee*100)/100,
-    transferFee:tEl?+tEl.value:d.transferFee,
+  var ask={salary:(d.kind==='loan'?d.salary:(sEl?(+sEl.value*52):d.salary)), years:yEl?+yEl.value:d.years, fee:(fEl?+fEl.value:d.fee*100)/100,
+    transferFee:(d.kind==='loan'?0:(tEl?+tEl.value:d.transferFee)),
     role:rEl?rEl.value:(d.role||defaultRoleOf(p,c)),
-    bonus:!!($('ndBonus')&&$('ndBonus').checked), buyout:!!($('ndBuyout')&&$('ndBuyout').checked),
-    release:!!($('ndRelease')&&$('ndRelease').checked)};
+    bonus:(d.kind==='loan'?false:!!($('ndBonus')&&$('ndBonus').checked)), buyout:(d.kind==='loan'?false:!!($('ndBuyout')&&$('ndBuyout').checked)),
+    release:(d.kind==='loan'?false:!!($('ndRelease')&&$('ndRelease').checked))};
   var ev=evaluateOffer(d,p,c,ask);
   var margin=ev.limit-ev.cost;
   el.textContent = margin>8?'높음':(margin>0?'보통':(margin>-10?'낮음':'거절 확실'));

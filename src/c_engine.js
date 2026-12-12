@@ -270,7 +270,7 @@ function genCareer(o,year){
   var cid=o.cid||null;
   var club=(cid&&CLUBS[cid])?CLUBS[cid]:null;
   var curLg=club?leagueOfClub(cid):null;
-  var curTier=(club&&LEAGUES[curLg])?LEAGUES[curLg].tier:4;
+  var curTier=(club&&LEAGUES[curLg])?LEAGUES[curLg].tier:(ovr>=75?1:(ovr>=66?2:(ovr>=56?3:4)));
   var region=o.region||(curLg?regionOfLeague(curLg):null)||NAT_REGION[nat]||'kr';
   var home=(nat==='KR')?'kr':(NAT_REGION[nat]||(region==='kr'?'eur':region));
   var fa=(o.fa===undefined)?!cid:!!o.fa;
@@ -350,6 +350,16 @@ function genCareer(o,year){
     if(i===n-1) tiers.push(clamp(curTier,1,4));
     else tiers.push(clamp(Math.round(startTier+(curTier-startTier)*(i/(n-1))),1,4));
   }
+  var abroadIdx=-1, abroadReg=null;
+  if(n>=2){
+    if(nat==='KR'&&ovr>=68&&chance(0.14)){
+      abroadReg=(ovr>=76&&chance(0.55))?'eur':pick(['jp','asia','eur']);
+      abroadIdx=(n>=3)?ri(1,n-1):(fa?1:0);
+    } else if(home!=='eur'&&ovr>=74&&chance(0.15)){
+      abroadReg='eur';
+      abroadIdx=(n>=3)?ri(1,n-1):(fa?1:0);
+    }
+  }
   var y0=proStart;
   for(i=0;i<n;i++){
     len=lens[i]; fy=y0; y0=fy+len; isCur=(i===n-1); yrs=len;
@@ -359,6 +369,7 @@ function genCareer(o,year){
       continue;
     }
     var reg=(isCur&&region)?region:((nat==='KR')?'kr':home);
+    if(i===abroadIdx&&abroadReg&&!(isCur&&fa&&region==='kr'&&nat!=='KR')) reg=abroadReg;
     c=histPickClub(histLeaguesIn(reg,tiers[i]),avoid);
     if(!c&&nat==='BR'&&tiers[i]>=2) c=histPickExtraClub('BR',tiers[i],avoid);
     if(!c&&region&&region!==reg) c=histPickClub(histLeaguesIn(region,tiers[i]),avoid);
@@ -831,9 +842,29 @@ function normalizeSave(d){
       } else if(scClub&&scTier===5&&(s.age<19||s.age>23)){
         s.age=ri(19,23); s.history=null; d.__mig=1;
       }
+      if(scClub&&scTier===5&&s.ovr>43){
+        s.ovr=ri(32,42); s.pot=clamp(Math.max(s.pot||0,s.ovr+ri(8,22)),s.ovr,82); s.history=null; d.__mig=1;
+      } else if(scClub&&scTier===6&&s.ovr>37){
+        s.ovr=ri(26,36); s.pot=clamp(Math.max(s.pot||0,s.ovr+ri(10,26)),s.ovr,82); s.history=null; d.__mig=1;
+      } else if(scClub&&scTier===4&&s.ovr>46){
+        s.ovr=ri(35,44); s.pot=clamp(Math.max(s.pot||0,s.ovr+ri(4,14)),s.ovr,78); s.history=null; d.__mig=1;
+      } else if(scClub&&scTier===3&&s.ovr>52){
+        s.ovr=ri(40,50); s.pot=clamp(Math.max(s.pot||0,s.ovr+ri(4,14)),s.ovr,80); s.history=null; d.__mig=1;
+      } else if(scClub&&scTier===2&&s.region!=='eur'&&s.ovr>60){
+        s.ovr=ri(45,58); s.pot=clamp(Math.max(s.pot||0,s.ovr+ri(4,14)),s.ovr,82); s.history=null; d.__mig=1;
+      } else if(scClub&&scTier===1&&!/^(eng1|esp1|ger1|ita1|fra1)$/.test(scClub.league||'')&&s.ovr>72){
+        var c1=(s.region==='eur'||s.region==='sa'||s.region==='arb')?74:68;
+        if(s.ovr>c1){ s.ovr=ri(Math.max(48,c1-14),c1); s.pot=clamp(Math.max(s.pot||0,s.ovr+ri(4,14)),s.ovr,84); s.history=null; d.__mig=1; }
+      } else if(s.fa&&s.region!=='eur'&&s.ovr>72){
+        s.ovr=ri(50,68); s.pot=clamp(Math.max(s.pot||0,s.ovr+ri(4,12)),s.ovr,80); s.history=null; d.__mig=1;
+      }
       if(s.fa&&s.region==='kr'&&s.nat!=='KR'&&s.history&&s.history.length){
         var lh=s.history[s.history.length-1];
         if(lh&&!/한1|한2|한3|한4/.test(lh.league||'')){ s.history=null; d.__mig=1; }
+      }
+      if(s.fa&&s.ovr>=70&&s.history&&s.history.length){
+        var lh2=s.history[s.history.length-1];
+        if(lh2&&/(3부|4부|K3|K4|한3|한4)/.test(lh2.league||'')){ s.history=null; d.__mig=1; }
       }
       if(!s.history||!s.history.length){
         s.history=genCareer({nat:s.nat,age:s.age,pos:s.pos,ovr:s.ovr,cid:s.clubId||null,fa:!!s.fa,
@@ -1654,7 +1685,7 @@ function clubLeagueRank(cid){
 function setOvr(p, nextOvr){
   if(!p) return 0;
   var prev=p.ovr;
-  var nv=clamp(Math.round(nextOvr),40,99);
+  var nv=clamp(Math.round(nextOvr),25,99);
   p.ovr=nv;
   if(nv!==prev) p.ovrChg={dir:nv>prev?1:-1,at:G.date};
   return nv-prev;
@@ -1688,6 +1719,7 @@ function checkLeagueRaceNews(){
       if(earlyChamps.length){
         addRep(10,'리그 우승'); addClubTrust(ids[0],6);
         for(var ei=0;ei<earlyChamps.length;ei++){
+          if(!earlyChamps[ei].s||earlyChamps[ei].s.app<5) continue;
           histAwardPush(earlyChamps[ei],'🏆 '+G.season+' '+LEAGUES[lk].name+' 우승');
           boostSeasonOvr(earlyChamps[ei],1,'리그 우승');
         }
@@ -2220,10 +2252,13 @@ function weeklyMisc(){
       }
       p.injury=injDays;
       var injDrop=0;
-      if(injDays>=75) injDrop=chance(0.45)?2:1;
-      else if(injDays>=30&&chance(0.5)) injDrop=1;
-      else if(injDays<30&&chance(0.1)) injDrop=1;
-      if(injDrop>0&&p.ovr>40){
+      if(injDays>=121) injDrop=ri(10,15);
+      else if(injDays>=96) injDrop=ri(8,12);
+      else if(injDays>=75) injDrop=ri(5,8);
+      else if(injDays>=41) injDrop=ri(3,5);
+      else if(injDays>=30) injDrop=ri(2,3);
+      else if(chance(0.15)) injDrop=1;
+      if(injDrop>0&&p.ovr>28){
         var realDrop=-setOvr(p, p.ovr-injDrop);
         if(realDrop>0){
           if(typeof estValue==='function') p.value=estValue(p);
@@ -2497,7 +2532,9 @@ function publishEuroSeasonEnd(){
     if(champ&&CLUBS[champ]){
       lines.push(LEAGUES[lgId].name+' — '+CLUBS[champ].name);
       var wps=playersAt(champ);
-      for(var wi=0;wi<wps.length;wi++) histAwardPush(wps[wi],'🏆 '+G.season+' '+LEAGUES[lgId].name+' 우승');
+      for(var wi=0;wi<wps.length;wi++){
+        if(wps[wi].s&&wps[wi].s.app>=5) histAwardPush(wps[wi],'🏆 '+G.season+' '+LEAGUES[lgId].name+' 우승');
+      }
     }
   }
   if(lines.length) publish('season',{euroFinal:true,lines:lines});
@@ -2536,7 +2573,7 @@ function resolvePlayoffs(isAutumn){
   var i, po, uTbl, lTbl, rounds, promoted, relegated, stayed, lines=[];
   for(i=0;i<PO_DEFS.length;i++){
     po=PO_DEFS[i];
-    if(!!po.autumn!==!!isAutumn) continue;
+    if(isAutumnLeague(po.upper)!==!!isAutumn) continue;
     uTbl=standings(po.upper);
     lTbl=standings(po.lower);
     if(!uTbl.length||!lTbl.length) continue;
@@ -2762,7 +2799,9 @@ function endAutumnSeason(){
       if(G.leagues[lgId]) G.leagues[lgId]._champRecorded=true;
       addRep(10,'리그 우승'); addClubTrust(champ,6);
       var lps=playersAt(champ);
-      for(var li=0;li<lps.length;li++) histAwardPush(lps[li],'🏆 '+autLabel+' '+LEAGUES[lgId].name+' 우승');
+      for(var li=0;li<lps.length;li++){
+        if(lps[li].s&&lps[li].s.app>=5) histAwardPush(lps[li],'🏆 '+autLabel+' '+LEAGUES[lgId].name+' 우승');
+      }
     }
   }
   G.prevTables['aut_'+prevAutYr]=autSnap;
@@ -2852,7 +2891,9 @@ function endSeason(){
       if(G.leagues[lgId]) G.leagues[lgId]._champRecorded=true;
       addRep(10,'리그 우승'); addClubTrust(champ,6);
       var lps=playersAt(champ);
-      for(var li=0;li<lps.length;li++) histAwardPush(lps[li],'🏆 '+G.season+' '+LEAGUES[lgId].name+' 우승');
+      for(var li=0;li<lps.length;li++){
+        if(lps[li].s&&lps[li].s.app>=5) histAwardPush(lps[li],'🏆 '+G.season+' '+LEAGUES[lgId].name+' 우승');
+      }
     }
   }
   G.prevTables[G.season]=snap;
@@ -3177,11 +3218,34 @@ function genScouts(n,only,append){
     fa=chance(0.14);
     if(fa){ cid=null; fr=only||faRegionPick(); sreg=fr; c={conf:regionConf(fr),tier:4}; }
     else { lg2=pick(pool); cid=pick(G.members[lg2]); c=CLUBS[cid]; sreg=regionOfLeague(lg2); }
-    ovr=clamp(ri(b.lo,b.hi),34,86);
     tier=c.tier||4;
-    if(tier===6) age=ri(17,19);
-    else if(tier===5) age=ri(19,23);
-    else age=ri(18,29);
+    var isBig5=(!fa&&lg2&&/^(eng1|esp1|ger1|ita1|fra1)$/.test(lg2));
+    if(tier===6){
+      age=ri(17,19);
+      ovr=ri(26,36);
+    } else if(tier===5){
+      age=ri(19,23);
+      ovr=ri(32,42);
+    } else if(!fa&&tier===4){
+      age=ri(18,28);
+      ovr=clamp(ri(Math.min(b.lo,36),Math.min(b.hi,45)),35,45);
+    } else if(!fa&&tier===3){
+      age=ri(18,28);
+      var cap3=(sreg==='eur')?56:50;
+      ovr=clamp(ri(Math.min(b.lo,42),Math.min(b.hi,cap3)),40,cap3);
+    } else if(!fa&&tier===2){
+      age=ri(18,29);
+      var cap2=(sreg==='eur')?68:58;
+      ovr=clamp(ri(Math.min(b.lo,48),Math.min(b.hi,cap2)),44,cap2);
+    } else if(!fa){
+      age=ri(18,29);
+      var cap1=isBig5?86:((sreg==='eur'||sreg==='sa'||sreg==='arb')?74:68);
+      ovr=clamp(ri(Math.min(b.lo,isBig5?b.lo:52),Math.min(b.hi,cap1)),isBig5?56:48,cap1);
+    } else {
+      age=ri(18,29);
+      var capFa=(sreg==='eur')?82:69;
+      ovr=clamp(ri(Math.min(b.lo,48),Math.min(b.hi,capFa)),38,capFa);
+    }
     if(ovr>72&&tier<5) age=ri(19,27);
     /* ---- 국적: 한국 명단은 한국인 위주, 해외는 권역별 다양성 ---- */
     nat='KR';
@@ -4394,14 +4458,20 @@ function evaluateOffer(d,p,c,ask){
   var bSal=(d.baseSalary&&d.baseSalary>0)?d.baseSalary:(d.salary&&d.salary>0?d.salary:estSalary(p.ovr,c.id));
   var bFee=(d.baseFee&&d.baseFee>0)?d.baseFee:(d.fee||p.fee||0.06);
   var pat=(typeof d.patience==='number'&&!isNaN(d.patience))?d.patience:65;
-  cost+=(ask.salary/bSal-1)*40;
-  if((d.baseTransfer||0)>0) cost+=(ask.transferFee/d.baseTransfer-1)*38;
-  else cost+=(ask.transferFee>0?6:0);
-  cost+=(ask.fee/bFee-1)*30;
-  cost+=Math.abs(ask.years-d.years)*3.5;
-  if(ask.bonus) cost+=8;
-  if(ask.buyout) cost+=8;
-  if(ask.release) cost+=7;
+  if(d.kind==='loan'){
+    cost=0;
+    cost+=(ask.fee/bFee-1)*28;
+    cost+=Math.abs(ask.years-d.years)*3.5;
+  } else {
+    cost+=(ask.salary/bSal-1)*40;
+    if((d.baseTransfer||0)>0) cost+=(ask.transferFee/d.baseTransfer-1)*38;
+    else cost+=(ask.transferFee>0?6:0);
+    cost+=(ask.fee/bFee-1)*30;
+    cost+=Math.abs(ask.years-d.years)*3.5;
+    if(ask.bonus) cost+=8;
+    if(ask.buyout) cost+=8;
+    if(ask.release) cost+=7;
+  }
   var baseRole=d.baseRole||defaultRoleOf(p,c);
   var askRole=ask.role||d.role||baseRole;
   var rDiff=ROLES.indexOf(askRole)-ROLES.indexOf(baseRole);
@@ -4425,6 +4495,13 @@ function submitOffer(mid,ask){
       role:rEl?rEl.value:(d.role||defaultRoleOf(p,c)),
       bonus:!!($('ndBonus')&&$('ndBonus').checked), buyout:!!($('ndBuyout')&&$('ndBuyout').checked),
       release:!!($('ndRelease')&&$('ndRelease').checked)};
+    if(d.kind==='loan'){
+      ask.salary=d.salary;
+      ask.transferFee=0;
+      ask.bonus=false;
+      ask.buyout=false;
+      ask.release=false;
+    }
   }
   d.rounds++;
   var baseRole2=d.baseRole||defaultRoleOf(p,c);
@@ -4786,6 +4863,9 @@ function proactiveOffers(){
     var pClub=(p.clubId&&CLUBS[p.clubId])?CLUBS[p.clubId]:null;
     var inWin=windowInfo(pClub?pClub.conf:null).open;
     var boosted0=!!(p.rumorBoostUntil&&G.date<=p.rumorBoostUntil);
+    var joinedDays=(p.clubId&&p.joinedAt)?diffDays(p.joinedAt,G.date):9999;
+    if(p.clubId&&joinedDays<180) continue; /* 새 이적 후 6개월 미만은 선제 오퍼 차단 */
+    var postMoveMul=(p.clubId&&joinedDays<365)?0.12:1; /* 6개월~1년은 오퍼 극소, 1년 이후부터 조금씩 유입 */
     var cdDays=inWin?10:45;
     if(p.lastProactiveOfferDate&&diffDays(p.lastProactiveOfferDate,G.date)<cdDays&&!boosted0) continue;
     var sentThisTick=false;
@@ -4802,7 +4882,7 @@ function proactiveOffers(){
         if(farMoveBlocked(p,k)) continue;          /* 비현실적 원거리 역오퍼 차단 */
         cands.push([k,G.trust.clubs[k]]);
       }
-      var relPr=inWin?Math.min(0.032,0.008+(cands.length*0.003)):Math.min(0.0045,0.0015+(cands.length*0.0004));
+      var relPr=(inWin?Math.min(0.032,0.008+(cands.length*0.003)):Math.min(0.0045,0.0015+(cands.length*0.0004)))*postMoveMul;
       if(cands.length&&chance(relPr)){
         best=pick(cands)[0]; c=CLUBS[best];
         if(autoDeclineForTest(p,best)){ sentThisTick=true; continue; }
@@ -4832,9 +4912,9 @@ function proactiveOffers(){
     if(!sentThisTick&&hotStat&&!p.pendingMove&&!p.bosmanDeal){
       var avg=hotStat.avg, pts=hotStat.pts;
       var hotPr=(hotStat.prev?0.022:0.028)+(avg>=7.45?0.032:0)+(pts>=8?0.028:0);
-      hotPr=hotPr*(inWin?0.78:0.14);
-      if(boosted) hotPr=hotPr*2.2+(inWin?0.025:0.008); /* 언론 플레이 3주간 부스트 (100% 보장은 아님) */
-      var recentMoved=!!(p.joinedAt&&diffDays(p.joinedAt,G.date)<180);
+      hotPr=hotPr*(inWin?0.78:0.14)*postMoveMul;
+      if(boosted) hotPr=(hotPr*2.2+(inWin?0.025:0.008))*postMoveMul; /* 언론 플레이 3주간 부스트 (100% 보장은 아님) */
+      var recentMoved=!!(p.joinedAt&&diffDays(p.joinedAt,G.date)<365);
       var wantRumor=!recentMoved&&(!p.rumorAt||diffDays(p.rumorAt,G.date)>=20)&&chance(inWin?0.045:0.015);
       if(chance(hotPr)||wantRumor){
         var curLg=p.clubId?leagueOfClub(p.clubId):'';

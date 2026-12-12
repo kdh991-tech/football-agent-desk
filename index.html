@@ -1773,6 +1773,10 @@ function normalizeSave(d){
         s.ovr=ri(34,46); s.pot=clamp(Math.max(s.pot||0,s.ovr+ri(8,22)),s.ovr,86); s.history=null; d.__mig=1;
       } else if(scClub&&scTier===6&&s.ovr>42){
         s.ovr=ri(28,38); s.pot=clamp(Math.max(s.pot||0,s.ovr+ri(10,26)),s.ovr,86); s.history=null; d.__mig=1;
+      } else if(scClub&&scTier===4&&s.ovr>55){
+        s.ovr=ri(40,53); s.pot=clamp(Math.max(s.pot||0,s.ovr+ri(4,16)),s.ovr,84); s.history=null; d.__mig=1;
+      } else if(scClub&&scTier===3&&s.ovr>62){
+        s.ovr=ri(46,59); s.pot=clamp(Math.max(s.pot||0,s.ovr+ri(4,16)),s.ovr,86); s.history=null; d.__mig=1;
       }
       if(s.fa&&s.region==='kr'&&s.nat!=='KR'&&s.history&&s.history.length){
         var lh=s.history[s.history.length-1];
@@ -4138,9 +4142,19 @@ function genScouts(n,only,append){
     } else if(tier===5){
       age=ri(19,23);
       ovr=ri(34,46);
+    } else if(!fa&&tier===4){
+      age=ri(18,28);
+      ovr=clamp(ri(Math.min(b.lo,44),Math.min(b.hi,54)),38,54);
+    } else if(!fa&&tier===3){
+      age=ri(18,28);
+      ovr=clamp(ri(Math.min(b.lo,50),Math.min(b.hi,60)),44,60);
+    } else if(!fa&&tier===2){
+      age=ri(18,29);
+      var cap2=(sreg==='eur')?72:67;
+      ovr=clamp(ri(Math.min(b.lo,56),Math.min(b.hi,cap2)),50,cap2);
     } else {
       age=ri(18,29);
-      ovr=clamp(ri(b.lo,b.hi),34,86);
+      ovr=clamp(ri(b.lo,b.hi),fa?40:52,86);
     }
     if(ovr>72&&tier<5) age=ri(19,27);
     /* ---- 국적: 한국 명단은 한국인 위주, 해외는 권역별 다양성 ---- */

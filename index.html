@@ -1762,6 +1762,10 @@ function normalizeSave(d){
         var lh=s.history[s.history.length-1];
         if(lh&&!/한1|한2|한3|한4/.test(lh.league||'')){ s.history=null; d.__mig=1; }
       }
+      if(s.fa&&s.ovr>=70&&s.history&&s.history.length){
+        var lh2=s.history[s.history.length-1];
+        if(lh2&&/(3부|4부|K3|K4|한3|한4)/.test(lh2.league||'')){ s.history=null; d.__mig=1; }
+      }
       if(!s.history||!s.history.length){
         s.history=genCareer({nat:s.nat,age:s.age,pos:s.pos,ovr:s.ovr,cid:s.clubId||null,fa:!!s.fa,
           region:s.region},d.season);

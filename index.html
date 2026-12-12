@@ -7716,11 +7716,11 @@ function viewLeague(){
   }
   /* 패치 이전 세이브 등 prevPlayoffs에 PO 기록이 빠진 과거 시즌은 순위표+다음 시즌 소속 구단으로 승격·강등·잔류 역추적 */
   if(viewYr&&typeof PO_DEFS!=='undefined'&&G.prevTables){
-    var ptCur=(lgIsAut&&G.prevTables['aut_'+viewYr])?G.prevTables['aut_'+viewYr]:G.prevTables[viewYr];
+    var ptCur=(lgIsAut&&G.prevTables['aut_'+viewYr]&&G.prevTables['aut_'+viewYr][lg])?G.prevTables['aut_'+viewYr]:((G.prevTables[viewYr]&&G.prevTables[viewYr][lg])?G.prevTables[viewYr]:null);
     var nxtYr=viewYr+1;
-    var ptNxt=(lgIsAut&&G.prevTables['aut_'+nxtYr])?G.prevTables['aut_'+nxtYr]:(G.prevTables[nxtYr]||null);
     function nextLgIds(lid){
-      if(ptNxt&&ptNxt[lid]&&ptNxt[lid].ids) return ptNxt[lid].ids;
+      if(lgIsAut&&G.prevTables['aut_'+nxtYr]&&G.prevTables['aut_'+nxtYr][lid]&&G.prevTables['aut_'+nxtYr][lid].ids) return G.prevTables['aut_'+nxtYr][lid].ids;
+      if(G.prevTables[nxtYr]&&G.prevTables[nxtYr][lid]&&G.prevTables[nxtYr][lid].ids) return G.prevTables[nxtYr][lid].ids;
       return G.members&&G.members[lid]?G.members[lid]:[];
     }
     if(ptCur){
@@ -7754,7 +7754,7 @@ function viewLeague(){
             }
           }
         }
-        if(parts.length&&(rProm.length||rRel.length||rStay.length)){
+        if(parts.length){
           relPos.push({id:pd2.id,name:pd2.name,rounds:[],participants:parts,promoted:rProm,relegated:rRel,stayed:rStay,inferred:true});
         }
       }

@@ -1197,7 +1197,7 @@ function genCareer(o,year){
   var cid=o.cid||null;
   var club=(cid&&CLUBS[cid])?CLUBS[cid]:null;
   var curLg=club?leagueOfClub(cid):null;
-  var curTier=(club&&LEAGUES[curLg])?LEAGUES[curLg].tier:4;
+  var curTier=(club&&LEAGUES[curLg])?LEAGUES[curLg].tier:(ovr>=75?1:(ovr>=66?2:(ovr>=56?3:4)));
   var region=o.region||(curLg?regionOfLeague(curLg):null)||NAT_REGION[nat]||'kr';
   var home=(nat==='KR')?'kr':(NAT_REGION[nat]||(region==='kr'?'eur':region));
   var fa=(o.fa===undefined)?!cid:!!o.fa;
@@ -8272,6 +8272,10 @@ function sheetSignScout(sid){
   var s=null,i;
   for(i=0;i<G.scouts.length;i++) if(G.scouts[i].id===sid) s=G.scouts[i];
   if(!s) return '<div class="sheet">'+sheetBar('전속 계약')+'<div class="empty">명단에 없는 선수입니다.</div></div>';
+  if(!s.history||!s.history.length){
+    s.history=genCareer({nat:s.nat,age:s.age,pos:s.pos,ovr:s.ovr,cid:s.clubId||null,fa:!!s.fa,region:s.region},G.season);
+    save();
+  }
   var y=clamp(UI.agYears||2,1,6), bonus=agencyBonus(s,y), pen=agencyScoutPenalty();
   var pr=clamp(0.34+(s.interest-50)/170+G.agency.rep*0.05+(s.age<=22?0.05:0)-(y-2)*0.035-pen,0.04,0.9);
   var h='<div class="sheet">'+sheetBar('에이전시 전속 계약');

@@ -2612,7 +2612,7 @@ function clubLeagueRank(cid){
 function setOvr(p, nextOvr){
   if(!p) return 0;
   var prev=p.ovr;
-  var nv=clamp(Math.round(nextOvr),40,99);
+  var nv=clamp(Math.round(nextOvr),25,99);
   p.ovr=nv;
   if(nv!==prev) p.ovrChg={dir:nv>prev?1:-1,at:G.date};
   return nv-prev;
@@ -3179,10 +3179,13 @@ function weeklyMisc(){
       }
       p.injury=injDays;
       var injDrop=0;
-      if(injDays>=75) injDrop=chance(0.45)?2:1;
-      else if(injDays>=30&&chance(0.5)) injDrop=1;
-      else if(injDays<30&&chance(0.1)) injDrop=1;
-      if(injDrop>0&&p.ovr>40){
+      if(injDays>=121) injDrop=ri(10,15);
+      else if(injDays>=96) injDrop=ri(8,12);
+      else if(injDays>=75) injDrop=ri(5,8);
+      else if(injDays>=41) injDrop=ri(3,5);
+      else if(injDays>=30) injDrop=ri(2,3);
+      else if(chance(0.15)) injDrop=1;
+      if(injDrop>0&&p.ovr>28){
         var realDrop=-setOvr(p, p.ovr-injDrop);
         if(realDrop>0){
           if(typeof estValue==='function') p.value=estValue(p);

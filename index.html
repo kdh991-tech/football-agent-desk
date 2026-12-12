@@ -1769,6 +1769,11 @@ function normalizeSave(d){
       } else if(scClub&&scTier===5&&(s.age<19||s.age>23)){
         s.age=ri(19,23); s.history=null; d.__mig=1;
       }
+      if(scClub&&scTier===5&&s.ovr>48){
+        s.ovr=ri(34,46); s.pot=clamp(Math.max(s.pot||0,s.ovr+ri(8,22)),s.ovr,86); s.history=null; d.__mig=1;
+      } else if(scClub&&scTier===6&&s.ovr>42){
+        s.ovr=ri(28,38); s.pot=clamp(Math.max(s.pot||0,s.ovr+ri(10,26)),s.ovr,86); s.history=null; d.__mig=1;
+      }
       if(s.fa&&s.region==='kr'&&s.nat!=='KR'&&s.history&&s.history.length){
         var lh=s.history[s.history.length-1];
         if(lh&&!/한1|한2|한3|한4/.test(lh.league||'')){ s.history=null; d.__mig=1; }
@@ -4126,11 +4131,17 @@ function genScouts(n,only,append){
     fa=chance(0.14);
     if(fa){ cid=null; fr=only||faRegionPick(); sreg=fr; c={conf:regionConf(fr),tier:4}; }
     else { lg2=pick(pool); cid=pick(G.members[lg2]); c=CLUBS[cid]; sreg=regionOfLeague(lg2); }
-    ovr=clamp(ri(b.lo,b.hi),34,86);
     tier=c.tier||4;
-    if(tier===6) age=ri(17,19);
-    else if(tier===5) age=ri(19,23);
-    else age=ri(18,29);
+    if(tier===6){
+      age=ri(17,19);
+      ovr=ri(28,38);
+    } else if(tier===5){
+      age=ri(19,23);
+      ovr=ri(34,46);
+    } else {
+      age=ri(18,29);
+      ovr=clamp(ri(b.lo,b.hi),34,86);
+    }
     if(ovr>72&&tier<5) age=ri(19,27);
     /* ---- 국적: 한국 명단은 한국인 위주, 해외는 권역별 다양성 ---- */
     nat='KR';
